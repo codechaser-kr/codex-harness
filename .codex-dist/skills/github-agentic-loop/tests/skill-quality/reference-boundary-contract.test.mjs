@@ -25,6 +25,7 @@ const urls = {
   skill: new URL("../../SKILL.md", import.meta.url),
   structured: new URL("../../references/structured-execution-contract.md", import.meta.url),
   userDecision: new URL("../../references/user-decision-contract.md", import.meta.url),
+  issueTransition: new URL("../../references/issue-transition-execution-contract.md", import.meta.url),
   commandPath: new URL("../../references/command-execution-path-contract.md", import.meta.url),
   fileChange: new URL("../../references/file-change-execution-contract.md", import.meta.url),
   targetHarness: new URL("../../references/target-harness-execution-contract.md", import.meta.url),
@@ -240,6 +241,8 @@ test("user decisions are interpreted before automatic execution by one detailed 
   assert.match(skill, /## 사용자 결정[\s\S]*user-decision-contract\.md[\s\S]*## 전용 스킬 연결/);
   assert.match(userDecision, /^## 사용자 입력 판정 규칙$/m);
   assert.match(userDecision, /제시된 번호[\s\S]*선택지 문구 그대로[\s\S]*기타 의견 입력/);
+  assert.match(userDecision, /선택지 문구, 대상 Issue ID: #<ID>/);
+  assert.doesNotMatch(userDecision, /PR-7|#83|기능변경/);
   assert.doesNotMatch(structured, /^## 사용자 입력 판정 규칙$/m);
   assert.doesNotMatch(skill, /기타 의견 입력 항목 번호: 의견/);
 });
@@ -258,12 +261,23 @@ test("resume activation is covered by the structured execution contract", async 
   );
 });
 
-test("close-first transitions and successor routing are explicit", async () => {
-  const structured = await read("structured");
-  const transitionSection = structured.match(
+test("issue transition execution details are loaded from a scoped contract", async () => {
+  const [skill, structured, issueTransition] = await Promise.all([
+    read("skill"),
+    read("structured"),
+    read("issueTransition"),
+  ]);
+  const transitionSection = issueTransition.match(
     /## 종료 후 이슈 유형 전환 순서\n[\s\S]*?(?=\n## |\n?$)/,
   )?.[0] ?? "";
 
+  assert.match(
+    skill,
+    /원본 이슈의 방향·범위를 반영하거나 원본 이슈를 종료하거나, 후속 이슈의 전환 방향·대상을 선택하거나[\s\S]*원본·후속 이슈 관계를 기록하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때[\s\S]*issue-transition-execution-contract\.md/,
+  );
+  assert.match(skill, /이슈 전환 작업의 실행 순서와 대상 연결은 `issue-transition-execution-contract\.md`/);
+  assert.doesNotMatch(skill, /PR-7|feature_change_transition_target_issue_selected|대상 Issue ID: #83/);
+  assert.doesNotMatch(structured, /PR-7|PR-9|PR-10|PR-11|기능제안 →|정책검토 →/);
   for (const route of [
     "기능제안 → 정책검토",
     "기능제안 → 기능변경",
@@ -273,9 +287,17 @@ test("close-first transitions and successor routing are explicit", async () => {
   }
   assert.match(transitionSection, /`reflect → close → transition`/);
   assert.match(transitionSection, /원본 이슈가 종료됐다는 GitHub fact[\s\S]*후속 이슈/);
-  assert.match(transitionSection, /앞선 반영·종료 fact를 반복[\s\S]*close-first 선행조건을 다시 확인/);
-  assert.match(transitionSection, /GitHub related-issue 관계/);
-  assert.match(transitionSection, /새 이슈 번호를 닫힌 원본 이슈에 독립된 완료 fact로 기록하지 않는다/);
+  assert.match(issueTransition, /앞선 반영·종료 fact를 반복[\s\S]*close-first 선행조건을 다시 확인/);
+  assert.match(transitionSection, /GitHub related-issue[\s\S]*관계/);
+  assert.match(
+    issueTransition,
+    /새 이슈 번호를 닫힌 원본 이슈에 독립된 완료 fact로 기록하지[\s\S]*않는다/,
+  );
+  assert.match(issueTransition, /최초 `PR-7` 선택은 정확한 Issue ID/);
+  assert.match(
+    issueTransition,
+    /선택 기록이 이미 존재해야 하는 재개에서는[\s\S]*재선택을[\s\S]*대신 요구하지 않고 관계의 기록·조회 원인을 바로잡는다/,
+  );
 });
 
 test("feature-change entry routing facts have owned and traceable observation rules", async () => {
@@ -562,7 +584,7 @@ test("review feedback state comes only from diff review threads", async () => {
   }
 });
 
-test("workflow-owned Claude review modes pin foreground wait without changing other call sites", async () => {
+test("the common skill delegates Claude invocation details to its scoped contract", async () => {
   const [skill, structured, claudeReview, workflowDoc, readme] = await Promise.all([
     read("skill"),
     read("structured"),
@@ -579,7 +601,9 @@ test("workflow-owned Claude review modes pin foreground wait without changing ot
     claudeReview,
     /\| `FI-16` \| `claude\/awesome-code-review` \| `\$cc:adversarial-review --wait --base <pr-base-branch> --scope branch` \|/,
   );
-  for (const source of [skill, workflowDoc, readme]) {
+  assert.match(skill, /선택한 리뷰 실행 모드가 `claude\/\*`일 때 `references\/claude-review-executor-contract\.md`/);
+  assert.doesNotMatch(skill, /\bFI-15\b|\bFI-16\b|\$cc:review --wait|\$cc:adversarial-review --wait/);
+  for (const source of [workflowDoc, readme]) {
     assert.match(source, /`FI-15`[\s\S]*`FI-16`/);
     assert.match(source, /--wait/);
     assert.match(source, /foreground/);
@@ -590,15 +614,10 @@ test("workflow-owned Claude review modes pin foreground wait without changing ot
     claudeReview,
     /`FI-15`와 `FI-16`[\s\S]*정확한 호출값[\s\S]*단일 정본[\s\S]*같은 호출 표를 다시 선언하지 않는다/,
   );
+  assert.doesNotMatch(structured, /\bFI-15\b|\bFI-16\b|\bFI-17\b|\$cc:review|\$cc:adversarial-review|--wait|<pr-base-branch>/);
+  assert.match(claudeReview, /execution_mode=foreground[\s\S]*execution_control_flag=--wait[\s\S]*planned_session_relation=same_session/);
   assert.match(
-    structured,
-    /`claude-review-executor-contract\.md`의 `Workflow Engine 호출 계약`을 단일 정본으로 사용한다[\s\S]*`confirmed_request_values`[\s\S]*같은 호출 표를 다시 선언하지 않는다/,
-  );
-  assert.doesNotMatch(structured, /\$cc:review --wait --base/);
-  assert.doesNotMatch(structured, /\$cc:adversarial-review --wait --base/);
-  assert.match(structured, /execution_mode=foreground[\s\S]*execution_control_flag=--wait[\s\S]*planned_session_relation=same_session/);
-  assert.match(
-    structured,
+    claudeReview,
     /`--base <pr-base-branch>`와 `--scope branch`[\s\S]*PR의 head branch에 포함된 전체 변경[\s\S]*base branch와 비교[\s\S]*branch diff 전체/,
   );
   assert.match(claudeReview, /같은 세션의 foreground 실행[\s\S]*결과가 반환될 때까지/);

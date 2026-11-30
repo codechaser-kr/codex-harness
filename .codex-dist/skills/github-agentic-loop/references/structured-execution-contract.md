@@ -9,25 +9,6 @@
 - 사용자 결정 필요 여부는 현재 task의 `user_decision_options`가 비어 있는지로 판정한다. 값이 있으면 사용자 결정을 기다리고, 빈 배열이면 사용자 결정 없이 실행을 계속한다.
 - 기능변경·기능결함 계획은 구현 단위와 `실행 그룹`, `실행 그룹 순서`를 포함하고 사용자가 계획을 승인할 때 확정한다. 같은 그룹의 단위는 병렬로 시작하고, 다음 그룹은 현재 그룹의 모든 단위가 완료된 뒤 시작한다. 전부 순차 실행하는 계획은 단위마다 그룹 하나를 둔다. 오케스트레이션은 승인된 단위, 선행 조건, 그룹 순서를 실행하며 임의 분할·병합·재배치를 하지 않는다. 계획 승인은 포함된 구현을 시작할 권한도 제공하므로 각 구현 시작 때 별도 확인을 요구하지 않는다. 오케스트레이션은 구현 요청을 정확한 부모 Workflow, 원본 이슈, 승인된 구현 단위에 묶는다. 각 구현 흐름이 원본 이슈에 결과를 반영하고 완료되면 오케스트레이션은 그 부모 Workflow를 Definition 시작점부터 다시 평가하고, 부모 task가 자체 완료 predicate를 판단한다. 이 부모-자식 실행 연결을 실제로 만드는 host producer는 별도로 확인되어야 한다.
 
-### Claude 리뷰 실행 요청 고정값
-
-`FI-15`와 `FI-16`의 논리 실행 모드와 정확한 호출값은
-`claude-review-executor-contract.md`의 `Workflow Engine 호출 계약`을 단일 정본으로 사용한다.
-Workflow Engine은 해당 표의 `task_action_id`, 논리 실행 모드와 실제 호출을 그대로
-`confirmed_request_values`에 기록하며 이 계약에서 같은 호출 표를 다시 선언하지 않는다.
-
-- `execution_mode=foreground`, `execution_control_flag=--wait`,
-  `planned_session_relation=same_session`은 실행 중 변경할 수 없는 요청값이다.
-- `--wait`가 있으므로 foreground/background 선택 질문을 추가하지 않고, `--background`를 전달하지
-  않는다.
-- `<pr-base-branch>`는 현재 PR에서 관측한 base branch와 같아야 한다.
-- `--base <pr-base-branch>`와 `--scope branch`는 현재 PR의 head branch에 포함된 전체 변경을
-  base branch와 비교해 검토하기 위해 함께 고정한다. 따라서 마지막 commit만 보는 commit 단위
-  범위가 아니라 PR에 누적된 branch diff 전체가 리뷰 대상이다.
-- 이 고정값은 Workflow Engine의 `FI-15`와 `FI-16` 호출에만 적용한다. Workflow Engine 밖에서
-  직접 사용하는 `$cc:review`, `$cc:adversarial-review`의 일반 실행 방식과
-  `FI-17`의 `codex/awesome-code-review` 실행 방식은 변경하지 않는다.
-
 ## 중단과 재개 판정 규칙
 
 자동 실행 루프는 진행 판단이 `사용자 결정`, `중단`, `완료` 중 하나로 산출될 때 멈춘다.
@@ -42,55 +23,6 @@ Workflow Engine은 해당 표의 `task_action_id`, 논리 실행 모드와 실�
 - 실행 로그는 GitHub 실행 상태 밖의 중간 실행 상태를 확인할 때 보조 근거로 사용한다.
 - 실행 로그와 GitHub 실행 상태가 충돌하면 GitHub 실행 상태를 우선한다.
 - 재개 요청에 사용자 입력이 있으면 `user-decision-contract.md`의 사용자 입력 판정 규칙을 적용한다.
-
-## 종료 후 이슈 유형 전환 순서
-
-다음 세 경로는 원본 이슈의 상태 반영(`reflect`), 원본 이슈 종료(`close`), 후속 이슈 생성 또는
-갱신(`transition`)을 서로 다른 작업과 완료 조건으로 유지한다.
-
-- 기능제안 → 정책검토
-- 기능제안 → 기능변경
-- 정책검토 → 기능변경
-
-세 경로의 기본 실행 순서는 `reflect → close → transition`이다. Workflow Engine은 먼저 원본 이슈에
-확정된 방향과 범위를 반영하고, 원본 이슈가 종료됐다는 GitHub fact를 관측한 뒤에만 후속 이슈를
-생성하거나 갱신한다. 정책검토에서 기존 기능변경 이슈를 갱신하는 경로는 정확한 대상을 보존해야 하므로
-`reflect → 대상 관계 기록 → close → transition` 순서다. 후속 전환 완료 fact가 먼저 관측됐더라도 원본 이슈가
-열려 있으면 `transition` 작업을 시작하거나 완료된 것으로 판정하지 않는다.
-
-기능제안에서 정책검토 또는 기능변경으로 가는 1:1 경로와 정책검토에서 새 기능변경 Workflow로 가는 경로는
-원본 Workflow가 방향 반영 및 원본 이슈 종료를 확인해 `completed`를 반환한 뒤 orchestration이 후속 Workflow를
-시작한다. 새 이슈 생성은 후속 Workflow가 맡는다. 정책검토에서 기존 기능변경 이슈를 갱신하는 경로는 원본 종료 후
-선택 대상 이슈를 갱신하고 정책검토 Workflow를 완료한다. 그 대상은 원본 정책검토 이슈의 GitHub related-issue 관계에서
-읽으며, 기존 기능변경 Workflow를 자동 재개하지 않는다.
-
-기존 대상 경로의 `PR-9` 관계 기록 요청은 `target_ids_or_files`에 사용자가 선택한 정확한 기능변경 이슈 ID를 넣는다.
-관계가 아직 없는 최초 실행에서는 이 선택 ID를 기준으로 GitHub related-issue 관계를 기록한다. 대상이 열린 기능변경 이슈인지,
-원본에 상충·복수 관계가 없는지 확인해 실행한다. 이미 다른 대상·복수 대상·종료된 대상·유형 불일치가 있으면 추가 관계를
-기록하지 않고 중단한다. 사후조건은 원본과 정확히 하나의 선택된 열린 기능변경 이슈 사이에 관계가 존재하는 것이다.
-
-기존 대상 갱신을 위한 `PR-11` 구조화 실행 요청의 `target_ids_or_files`에는 사용자가 선택하고 원본 정책검토 이슈와 연결된
-정확한 기능변경 이슈 ID를 넣는다. 이 ID를 관계 관측에서 확인하지 못하거나 대상이 여러 개·종료 상태·유형 불일치이면
-요청을 만들거나 실행하지 않고 중단한다. 선택 기록이 이미 존재해야 하는 재개에서는 사용자의 재선택을 대신 요구하지 않고
-관계의 기록·조회 원인을 바로잡는다.
-
-기존 기능변경 대상을 선택한 경로의 `PR-9`는 `target_ids_or_files`의 Issue ID로 GitHub related-issue 관계를 기록하고,
-`feature_change_transition_target_related=true`가 관측될 때만 완료한다. 이 작업은 원본 정책검토 이슈 종료 작업인 `PR-10`보다
-먼저 수행한다. `PR-10`은 이 관계 fact를 선행조건으로 요구하고, `PR-11`은 같은 관계에서 확인한 ID를 사용해 기존 이슈를
-갱신한다. 관계 fact는 선택한 대상과 실제 관계의 일치, 대상의 열린 상태와 기능변경 유형을 확인한 관측 결과이지, 대상 ID
-자체를 담는 별도 ID fact는 아니다. 사용자가 선택한 ID와 관계 관측·실행 요청을 연결하는 실제 host producer는 별도로 확인되어야 한다.
-
-최초 `PR-7` 선택은 정확한 Issue ID를 함께 받아 `feature_change_transition_target_issue_selected=true` (`user_input`)로
-기록해야 완료된다. Fact에는 ID 값이 없으므로 `PR-9` 실행 요청의 대상은 같은 사용자 입력에서 받은 Issue ID여야 한다. 선택 fact가
-true여도 요청 대상이 없거나 다르면 `PR-9`를 실행하지 않는다. 재개에서는 이미 기록된 `feature_change_transition_target_related=true`
-관계가 선택 identity를 보존하므로 원래 user-input fact를 다시 요구하지 않는다. 관계 기록 전 재개라면 같은 요청의 원래 사용자
-입력 또는 구조화 실행 요청에서 Issue ID를 복원해야 하며, 그 근거가 없으면 사용자에게 재선택을 요구하지 않고 중단한다.
-
-후속 `transition` 작업의 `normalized_fact_conditions`가 앞선 반영·종료 fact를 반복하는 것은 evaluator가
-그 작업을 계산할 때 close-first 선행조건을 다시 확인하기 위한 방어 조건이다. 순차 평가에서 이미 확인했다는 이유로
-이 조건을 제거하지 않는다. 원본 이슈 종료 뒤 기존 대상 관계가 없거나 불일치하면 다른 대상으로 추측하거나 다시 선택하게
-하지 않고 관계 기록·조회 원인을 바로잡을 때까지 중단한다. 새 이슈 번호를 닫힌 원본 이슈에 독립된 완료 fact로 기록하지 않는다.
-후속 관계는 GitHub related-issue 관계에서 읽는다.
 
 ## 구조화 실행 요청 판정 규칙
 

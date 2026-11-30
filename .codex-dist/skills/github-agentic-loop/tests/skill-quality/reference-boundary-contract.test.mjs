@@ -562,7 +562,7 @@ test("review feedback state comes only from diff review threads", async () => {
   }
 });
 
-test("workflow-owned Claude review modes pin foreground wait without changing other call sites", async () => {
+test("the common skill delegates Claude invocation details to its scoped contract", async () => {
   const [skill, structured, claudeReview, workflowDoc, readme] = await Promise.all([
     read("skill"),
     read("structured"),
@@ -579,7 +579,9 @@ test("workflow-owned Claude review modes pin foreground wait without changing ot
     claudeReview,
     /\| `FI-16` \| `claude\/awesome-code-review` \| `\$cc:adversarial-review --wait --base <pr-base-branch> --scope branch` \|/,
   );
-  for (const source of [skill, workflowDoc, readme]) {
+  assert.match(skill, /선택한 리뷰 실행 모드가 `claude\/\*`일 때 `references\/claude-review-executor-contract\.md`/);
+  assert.doesNotMatch(skill, /\bFI-15\b|\bFI-16\b|\$cc:review --wait|\$cc:adversarial-review --wait/);
+  for (const source of [workflowDoc, readme]) {
     assert.match(source, /`FI-15`[\s\S]*`FI-16`/);
     assert.match(source, /--wait/);
     assert.match(source, /foreground/);
@@ -590,15 +592,10 @@ test("workflow-owned Claude review modes pin foreground wait without changing ot
     claudeReview,
     /`FI-15`와 `FI-16`[\s\S]*정확한 호출값[\s\S]*단일 정본[\s\S]*같은 호출 표를 다시 선언하지 않는다/,
   );
+  assert.doesNotMatch(structured, /\bFI-15\b|\bFI-16\b|\bFI-17\b|\$cc:review|\$cc:adversarial-review|--wait|<pr-base-branch>/);
+  assert.match(claudeReview, /execution_mode=foreground[\s\S]*execution_control_flag=--wait[\s\S]*planned_session_relation=same_session/);
   assert.match(
-    structured,
-    /`claude-review-executor-contract\.md`의 `Workflow Engine 호출 계약`을 단일 정본으로 사용한다[\s\S]*`confirmed_request_values`[\s\S]*같은 호출 표를 다시 선언하지 않는다/,
-  );
-  assert.doesNotMatch(structured, /\$cc:review --wait --base/);
-  assert.doesNotMatch(structured, /\$cc:adversarial-review --wait --base/);
-  assert.match(structured, /execution_mode=foreground[\s\S]*execution_control_flag=--wait[\s\S]*planned_session_relation=same_session/);
-  assert.match(
-    structured,
+    claudeReview,
     /`--base <pr-base-branch>`와 `--scope branch`[\s\S]*PR의 head branch에 포함된 전체 변경[\s\S]*base branch와 비교[\s\S]*branch diff 전체/,
   );
   assert.match(claudeReview, /같은 세션의 foreground 실행[\s\S]*결과가 반환될 때까지/);

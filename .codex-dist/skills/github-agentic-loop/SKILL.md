@@ -198,10 +198,7 @@ Definition이 `completed`를 반환한 뒤에만 별도 `workflow_handoff`를 �
   요청으로 Harness를 호출하고, 설치되지 않았거나 실행 전 준비되지 않았으면 현재 Codex 세션의 일반
   코드 변경 경로를 사용한다. 선택 경로 실행이 시작된 뒤에는 다른 경로로 fallback하지 않는다.
 - 리뷰 내용은 사용자가 확정한 리뷰 실행 모드의 실행 주체만 생성한다. `claude/*` 모드는
-  `claude-review-executor-contract.md`로 실행 요청과 실패·재개 조건을 판정한다. `FI-15`의
-  `claude/code-review`는 `$cc:review --wait`, `FI-16`의 `claude/awesome-code-review`는
-  `$cc:adversarial-review --wait`로 같은 오케스트레이션 세션에서 foreground 실행한다. 두 작업은
-  `--background`를 전달하거나 foreground/background 선택을 추가하지 않는다.
+  `claude-review-executor-contract.md`에서 호출값, 실패·재개 조건을 확인한다.
 
 구조화 실행 성공일 때만 상태를 다시 관측해 선언형 작업 계산 절차를 반복한다.
 요청·결과·범위·실행 후 조건을 검증하고, 검증에 실패하면 계약이 산출한 사유와 재개 조건으로

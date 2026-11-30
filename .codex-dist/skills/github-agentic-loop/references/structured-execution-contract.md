@@ -9,25 +9,6 @@
 - 사용자 결정 필요 여부는 현재 task의 `user_decision_options`가 비어 있는지로 판정한다. 값이 있으면 사용자 결정을 기다리고, 빈 배열이면 사용자 결정 없이 실행을 계속한다.
 - 기능변경·기능결함 계획은 구현 단위와 `실행 그룹`, `실행 그룹 순서`를 포함하고 사용자가 계획을 승인할 때 확정한다. 같은 그룹의 단위는 병렬로 시작하고, 다음 그룹은 현재 그룹의 모든 단위가 완료된 뒤 시작한다. 전부 순차 실행하는 계획은 단위마다 그룹 하나를 둔다. 오케스트레이션은 승인된 단위, 선행 조건, 그룹 순서를 실행하며 임의 분할·병합·재배치를 하지 않는다. 계획 승인은 포함된 구현을 시작할 권한도 제공하므로 각 구현 시작 때 별도 확인을 요구하지 않는다. 오케스트레이션은 구현 요청을 정확한 부모 Workflow, 원본 이슈, 승인된 구현 단위에 묶는다. 각 구현 흐름이 원본 이슈에 결과를 반영하고 완료되면 오케스트레이션은 그 부모 Workflow를 Definition 시작점부터 다시 평가하고, 부모 task가 자체 완료 predicate를 판단한다. 이 부모-자식 실행 연결을 실제로 만드는 host producer는 별도로 확인되어야 한다.
 
-### Claude 리뷰 실행 요청 고정값
-
-`FI-15`와 `FI-16`의 논리 실행 모드와 정확한 호출값은
-`claude-review-executor-contract.md`의 `Workflow Engine 호출 계약`을 단일 정본으로 사용한다.
-Workflow Engine은 해당 표의 `task_action_id`, 논리 실행 모드와 실제 호출을 그대로
-`confirmed_request_values`에 기록하며 이 계약에서 같은 호출 표를 다시 선언하지 않는다.
-
-- `execution_mode=foreground`, `execution_control_flag=--wait`,
-  `planned_session_relation=same_session`은 실행 중 변경할 수 없는 요청값이다.
-- `--wait`가 있으므로 foreground/background 선택 질문을 추가하지 않고, `--background`를 전달하지
-  않는다.
-- `<pr-base-branch>`는 현재 PR에서 관측한 base branch와 같아야 한다.
-- `--base <pr-base-branch>`와 `--scope branch`는 현재 PR의 head branch에 포함된 전체 변경을
-  base branch와 비교해 검토하기 위해 함께 고정한다. 따라서 마지막 commit만 보는 commit 단위
-  범위가 아니라 PR에 누적된 branch diff 전체가 리뷰 대상이다.
-- 이 고정값은 Workflow Engine의 `FI-15`와 `FI-16` 호출에만 적용한다. Workflow Engine 밖에서
-  직접 사용하는 `$cc:review`, `$cc:adversarial-review`의 일반 실행 방식과
-  `FI-17`의 `codex/awesome-code-review` 실행 방식은 변경하지 않는다.
-
 ## 중단과 재개 판정 규칙
 
 자동 실행 루프는 진행 판단이 `사용자 결정`, `중단`, `완료` 중 하나로 산출될 때 멈춘다.

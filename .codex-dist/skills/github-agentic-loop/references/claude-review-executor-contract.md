@@ -13,10 +13,15 @@ Workflow Engine 계약은 이 표를 참조하며 같은 호출 표를 다시 �
 | `FI-15` | `claude/code-review` | `$cc:review --wait --base <pr-base-branch> --scope branch` |
 | `FI-16` | `claude/awesome-code-review` | `$cc:adversarial-review --wait --base <pr-base-branch> --scope branch` |
 
-- 두 호출의 `--wait`는 Workflow Engine이 확정한 변경 불가능한 실행 제어값이다.
+- Workflow Engine의 변경 불가능한 요청값은 `execution_mode=foreground`,
+  `execution_control_flag=--wait`, `planned_session_relation=same_session`이다.
 - 두 호출은 Workflow Engine 오케스트레이션과 같은 세션의 foreground 실행이며 결과가 반환될 때까지
   다음 전이를 평가하지 않는다.
 - `--background`를 전달하거나 foreground/background 선택 질문을 추가하지 않는다.
+- `<pr-base-branch>`는 현재 PR에서 관측한 base branch와 같아야 한다.
+- `--base <pr-base-branch>`와 `--scope branch`는 현재 PR의 head branch에 포함된 전체 변경을
+  base branch와 비교한다. 따라서 마지막 commit만 보는 범위가 아니라 PR에 누적된 branch diff 전체가
+  리뷰 대상이다.
 - `$cc:review`와 `$cc:adversarial-review`는 각 스킬 계약에 따라 `--wait`를 Codex-side 실행
   제어값으로 처리하고 companion 명령에는 전달하지 않는다.
 - 이 계약은 Workflow Engine의 `FI-15`와 `FI-16` 호출에만 적용한다. Workflow Engine 밖의

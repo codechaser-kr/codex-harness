@@ -57,7 +57,7 @@ test("confirmed feature plans expose the fields required by the issue contract",
   }
   assert.match(
     featureSection,
-    /작업 범위에 모든 브랜치\/PR 단위 ID와 작업 내용을 기록하고, 완료 기준에는 각 브랜치\/PR 단위 ID와 작업 내용이 일대일로 대응하는 체크항목/,
+    /작업 범위에는 각 브랜치\/PR 단위 ID와 해당 단위의 작업 내용을 일대일로 기록하고, 완료 기준에는 같은 ID와 작업 내용이 일대일로 대응하는 체크항목/,
   );
 });
 
@@ -69,7 +69,7 @@ test("workflow guidance reflects the confirmed plan while preserving other issue
   assert.match(reflectionInstructions, /`작업 범위`[\s\S]*`완료 기준`/);
   assert.match(reflectionInstructions, /일대일로 대응하는 미완료 체크항목/);
   assert.match(reflectionInstructions, /`추가 정보` 아래 `세부 구현 계획`/);
-  for (const field of ["계획 근거", "실행 그룹", "실행 순서", "수정 대상", "선행 조건", "검증 기준"]) {
+  for (const field of ["계획 근거", "실행 그룹", "실행 그룹 순서", "수정 대상", "선행 조건", "검증 기준"]) {
     assert.ok(reflectionInstructions.includes(field), `workflow guidance is missing ${field}`);
   }
   assert.match(reflectionInstructions, /기존 내용을 유지하며/);

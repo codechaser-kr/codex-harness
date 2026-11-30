@@ -284,6 +284,8 @@ test("feature-change entry routing facts have owned and traceable observation ru
     /## 기능변경 진입 local_state 관측 규칙\n[\s\S]*?(?=\n## |\n?$)/,
   )?.[0] ?? "";
 
+  assert.match(routingSection, /선택된 Definition이 기능변경 Workflow의 진입 fact를 요구할 때 적용/);
+  assert.match(routingSection, /현재 사용자 요청 또는 완료된[\s\S]*handoff 근거/);
   assert.match(routingSection, /Workflow Engine[\s\S]*최초 상태 묶음[\s\S]*직접 산출/);
   assert.match(routingSection, /누적된 완료 fact나 제목으로 현재 출처를 추론하지 않는다/);
   assert.match(routingSection, /`request_id`[\s\S]*`source_reference`/);
@@ -300,6 +302,19 @@ test("feature-change entry routing facts have owned and traceable observation ru
     assert.equal(routingSection.includes(`| \`routing_check.${factId}\` |`), true, factId);
   }
   assert.match(routingSection, /normalizeFeatureChangeFacts[\s\S]*정확히 한 번 호출/);
+});
+
+test("state observation keeps generic source rules separate from workflow task steps", async () => {
+  const stateObservation = await read("stateObservation");
+  const stateReading = stateObservation.match(
+    /## 상태 읽기 규칙\n[\s\S]*?(?=\n## |\n?$)/,
+  )?.[0] ?? "";
+
+  assert.match(stateObservation, /작업 전이와 현재 작업 선택은 이 문서의 책임이 아니며/);
+  assert.match(stateReading, /현재 관측 요청에는 `request_id`와 `target_baseline`이 필요/);
+  assert.match(stateReading, /이전 대화만으로 추론/);
+  assert.match(stateObservation, /`source_reference`/);
+  assert.doesNotMatch(stateObservation, /\b(?:PR|FI)-\d+\b/);
 });
 
 test("structured execution loads command and target details only for matching work", async () => {

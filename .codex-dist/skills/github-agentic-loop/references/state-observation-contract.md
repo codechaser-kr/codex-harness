@@ -4,38 +4,17 @@
 
 ## 상태 읽기 규칙
 
-- 모든 관측 요청에는 `request_id`와 `target_baseline`이 필요하다. 첫 GitHub 이슈가 생성되기 전에는 `source_issue_id`가 없을 수 있으며,
-  해당 단계는 `FP-1/FP-2`, `PR-1/PR-2`, `FC-1/FC-2`, `FF-1/FF-2`로 한정한다. Workflow 평가가 다른 작업 단계를 선택하면
-  요청에 현재 원본 이슈의 `source_issue_id`가 있어야 한다. 이슈 생성 뒤 오케스트레이션은 반환된 이슈 ID를 다음 관측 요청에 전달한다.
-- 구현 자식 실행 요청에는 시작 시 보존한 `parent_workflow_id`와 해당 `implementation_unit_id`를 전달한다. `FI-36` 완료 뒤
-  부모 재평가로 돌아갈 때는 로그의 `parent_workflow_context.workflow_id`, `source_issue_id`, `implementation_unit_id`가
-  활성 요청의 대응 값과 모두 같아야 한다. 활성 요청 값 또는 로그 컨텍스트가 없거나 값이 다르면 부모 재평가 handoff를 만들지 않고
-  `unresolved`로 중단한다. 양쪽에 부모 컨텍스트가 모두 없을 때만 `no_parent_workflow_context`로 종료한다.
+- 현재 관측 요청에는 `request_id`와 `target_baseline`이 필요하다. 원본 GitHub 이슈가 아직 생성되지 않은 요청에만
+  `source_issue_id`를 생략할 수 있으며, 생성된 이슈 ID는 다음 관측 요청에 전달한다.
+- 각 관측 사실은 실제 원천과 식별자를 보존한다. fact 출처를 사용자 입력, 로그 또는 이전 대화만으로 추론하거나 다른 원천의 값으로
+  보완하지 않는다.
+- 활성 원본 이슈가 소유하는 GitHub fact의 `source_reference`는 해당 이슈 ID를 정확히 식별해야 한다. 다른 이슈, PR 또는
+  외부 엔티티를 가리키는 fact는 그 자체의 실제 source identity를 유지하고 활성 원본 이슈의 출처로 바꾸지 않는다.
+- 구현 자식 요청의 부모 컨텍스트가 제공된 경우 활성 요청과 로그의 `parent_workflow_id`, `source_issue_id`,
+  `implementation_unit_id`가 서로 일치해야 한다. 값이 누락되거나 다르면 부모 재평가 handoff를 만들지 않고 `unresolved`로
+  반환한다. 양쪽 모두 부모 컨텍스트가 없을 때만 `no_parent_workflow_context`로 처리한다.
 - 기준 대상은 열린 PR에서 먼저 찾고, 이어갈 PR 후보가 비어 있으면 열린 이슈에서 찾는다.
 - 열린 PR 중 unresolved review thread, merge 대기 상태가 있으면 새 이슈보다 먼저 처리한다.
-- 기능제안 Workflow가 방향 반영 및 원본 이슈 종료 후 `completed`를 반환하면, orchestration은 사용자 선택 방향으로 후속
-  `policy-review` 또는 `feature-change`를 시작한다. 새 Workflow는 원본 기능제안 이슈를 GitHub 이슈 관계로 참조한다.
-- 정책검토에서 기존 기능변경 이슈를 사용자가 정확히 선택하면, 선택된 Issue ID를 원본 정책검토 이슈와 그 대상 사이의
-  GitHub related-issue 관계로 `PR-9`에서 원본 정책검토 이슈를 닫기 전에 기록한다. `feature_change_transition_target_related=true`는
-  원본 이슈가 사용자가 선택한 정확한 Issue ID와 연결되고 대상이 열린 기능변경 이슈임을 GitHub 관계에서 확인한 경우에만
-  관측한다. 첫 `PR-9` 실행에서 관계가 없는 것은 예상 상태이며, 선택된 Issue ID로 관계를 기록한다. 기존 관계가 다른 대상,
-  여러 대상, 종료된 대상 또는 기능변경 유형이 아닌 대상으로 충돌하면 새 관계를 더하지 말고 중단해 기록을 바로잡는다.
-  관계 fact의 provenance는 `field_reference=related_issues[issue #<ID>]` 형식으로 정확한 대상 ID를 보존한다.
-  `PR-11`에서도 relation evidence의 `source_reference`가 현재 원본 `source_issue_id`와 일치하는지 adapter/evaluator 전에
-  확인한다. 불일치·누락·복수 이슈 식별은 `observation_source_invalid`로 중단하므로 잘못된 관계 fact가 갱신 실행 입력이
-  되지 않는다. 완료 handoff에서는 relation의 대상 ID와 `feature_change_transition_result` evidence의
-  `source_reference=issue #<ID>`가 같은 갱신 대상인지 교차 검증한다. 대상 ID가 다르거나 하나라도 누락·모호하면 update
-  완료를 확정하지 않고 handoff를 미해결로 반환하며, 두 확인을 통과할 때만 `PR-11` 종료 결과에 대상 ID를 포함한다.
-  `PR-9` 완료 뒤 재개 때는 같은 관계를 읽어 해당 Issue ID를 대상 ID로 사용한다. 완료된 관계가 이후 없거나 모순이면 제목,
-  본문 언급 또는 단순 관련성으로 추측하지 않고 중단한다. 이미 선택한 대상 관계가 없을 때는 재선택을 요구하지 않는다.
-- 사용자가 기존 대상 방향은 선택했으나 대상 이슈 번호를 명시하지 않았거나 후보를 구별할 수 없으면, PR-7의 사용자 결정 단계에서
-  정확한 이슈 번호가 선택될 때까지 확인한다. `feature_change_transition_target_issue_selected=true`는 해당 결정에서 정확한 Issue ID를
-  명시한 경우에만 `user_input`으로 관측한다. 최초 선택에서 이 fact가 없거나 false이면 PR-7을 완료하지 않는다. 재개에서는
-  이미 기록된 정확한 GitHub 관계가 선택 identity를 보존하므로 선택 fact가 없어도 그 관계로 선택을 복구한다. 관계를 아직
-  기록하지 않은 상태로 재개하면 같은 `request_id`의 원래 사용자 입력 또는 구조화 실행 요청에서 선택된 Issue ID를 복구한다.
-  과거 선택 기록은 있지만 그 입력·요청 근거를 복구하지 못하면 사용자에게 재선택을 요구하지 않고 관측을 중단해 기록 근거를
-  복원한다. 이 Boolean fact는 Issue ID를 담지 않으므로 실행 요청과 이후 관계가 identity를 보존한다. 원래 선택과 관계가
-  충돌하거나 이미 기록한 관계가 재개에서 사라진 경우는 새 사용자 선택 단계가 아니라 기록·조회 오류다.
 - PR 연결 이슈는 PR 본문의 `연관 이슈 (optional)` 섹션에서 `Refs #번호` 형식으로 판단한다.
 - Workflow Engine 관리 이슈는 PR 본문에 `Refs #번호`로 연결한다.
 - Pull Request review threads는 diff가 있는 피드백과 resolved/unresolved 상태를 리뷰 피드백 상태 원천으로 읽는다.
@@ -49,6 +28,9 @@
   우선하고, 관련 이전 날짜 파일에서도 필요한 재개 근거를 찾지 못하면 값을 추론하지 않고 중단한다.
 
 ## 기능변경 진입 local_state 관측 규칙
+
+이 절은 선택된 Definition이 기능변경 Workflow의 진입 fact를 요구할 때 적용한다. 각 값은 현재 사용자 요청 또는 완료된
+상위 Workflow의 handoff 근거에서 산출하며, 과거 대화나 누적된 완료 fact로 현재 출처를 추론하지 않는다.
 
 Workflow Engine은 현재 시작 요청의 출처로 기능변경 최초 상태 묶음의
 `feature_change_entry_source`를 직접 산출한다. 값은 직접 기능변경 요청이면 `direct_request`, 완료된 기능제안이
@@ -121,13 +103,11 @@ GitHub 관측이므로 각 fact의 `source_reference`에도 동일한 이슈 번
 원본 이슈 대조를 수행하지 않는다. 생성된 Issue ID가 다음 관측 요청의 `source_issue_id`로 전달된 뒤에는 이 fact도
 활성 이슈와 대조한다. 목록 밖의 GitHub fact가 활성 원본 이슈를 소유한다고 추정하지 않는다. 예를 들어
 `policy-review`의 `design_document_pr_merged`는 PR을, `feature_change_transition_result`는 선택된 기능변경 대상 이슈를
-가리킨다. 후자는 `PR-11`에서 원본 이슈의 관계 fact와 갱신 결과의 대상 ID를 별도로 대조한다. 따라서
+가리킨다. 관련 fact를 함께 사용할 때는 각 source identity와 대상 ID를 별도로 대조한다. 따라서
 `source_identifiers`에 활성 이슈가 포함됐다는 이유만으로 다른 fact의 출처를 허용하지 않으며, 모든 fact의
 `source_reference`를 활성 이슈로 일괄 치환하지도 않는다.
-`feature_change_transition_target_related`도 원본 정책검토 이슈에 기록된 관계다. 따라서 `PR-9`와 `PR-11` 모두 relation fact를
-adapter/evaluator에 전달하기 전에 활성 원본 이슈와 대조한다. 특히 `PR-11`의 출처 불일치는 작업 실행 후 handoff에서 발견하는
-대신 관측 입력 단계에서 중단해, 잘못된 관계 fact가 기존 기능변경 이슈 갱신의 근거로 사용되지 않도록 한다. 완료 handoff에서는
-이와 별도로 관계 fact의 대상 ID와 갱신 결과의 대상 ID를 대조한다.
+관련 이슈 관계 fact는 관계를 기록한 원본 이슈를 source identity로 유지한다. 관계와 후속 결과를 함께 관측할 때는 두 fact의
+대상 ID가 같은지 확인하고, 출처나 대상 식별이 누락되거나 충돌하면 evaluator가 사용하기 전에 중단한다.
 
 실행 주체·session·permission·tool·command path 식별, `performed_actions`, `verification_results`,
 `postconditions_satisfied`, `residual_risks_or_failure_reasons`를 함께 반환해야 한다. `changed_files`와
@@ -194,5 +174,5 @@ GitHub 관측 없이 `source_kind=github_state`를 주장하면 잘못된 source
 
 성공한 조회 결과에 처리할 피드백이 없으면 `github_review_threads_observed=true`와
 `review_feedback_inventory=no_actionable_feedback`를 함께 둔다. 처리할 피드백이 있으면 관측 성공 fact와
-`actionable_feedback_present`를 함께 둔다. 따라서 implementation의 `FI-24`는 관측 성공과 inventory가 모두 있을 때만
-다음 단계로 나아가며, 실패·미확인 상태에서는 피드백 없음이나 merge 준비 상태로 진행하지 않는다.
+`actionable_feedback_present`를 함께 둔다. 후속 평가는 관측 성공과 inventory가 모두 있을 때만 가능하며, 실패·미확인 상태를
+피드백 없음으로 취급하지 않는다.

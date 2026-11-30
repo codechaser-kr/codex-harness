@@ -43,6 +43,23 @@ test("scope examples cover workflow-engine and independent-task requests", async
   assert.match(examples, /독립 작업 흐름/);
 });
 
+test("common entrypoint uses the current request, observations, and selected definition", async () => {
+  const source = await readFile(skillPath, "utf8");
+
+  assert.match(source, /현재 사용자 요청[\s\S]*읽기 전용 관측 상태[\s\S]*선택된 Workflow Definition/);
+  assert.match(source, /이전 대화의 단계 설명만으로 현재 상태나 작업을 추론하지 않는다/);
+});
+
+test("cross-workflow routing stays at the generic handoff boundary", async () => {
+  const source = await readFile(skillPath, "utf8");
+  const routing = source.match(/## Workflow 간 전환[\s\S]*?(?=\n## |\n기능변경 계획이 확정되면|$)/)?.[0] ?? "";
+
+  assert.match(routing, /`evaluateWorkflowDefinition`[\s\S]*`workflow_handoff`/);
+  assert.match(routing, /호출 host는 `workflow_handoff`[\s\S]*Workflow 입력으로 구성/);
+  assert.match(routing, /`user-decision-contract\.md`[\s\S]*`structured-execution-contract\.md`[\s\S]*`state-observation-contract\.md`/);
+  assert.doesNotMatch(routing, /\b(?:PR|FI)-\d+\b/);
+});
+
 test("conditional contracts are linked directly from SKILL", async () => {
   const source = await readFile(skillPath, "utf8");
   assert.match(source, /사용자가 현재 요청에서 검증 모드를 명시했을 때만 `references\/validation-mode-contract\.md`/);

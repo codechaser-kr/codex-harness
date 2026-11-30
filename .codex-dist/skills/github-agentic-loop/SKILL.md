@@ -16,6 +16,7 @@ description: GitHub 이슈와 PR의 관측 상태를 선언형 워크플로 정�
 - `scripts/workflow-definition/*.mjs`는 정의 검증, 상태 정규화, 작업 계산을 수행하는 실행 코드다.
 - `references/*.md`는 아래 조건에 따라 읽는 참조문서이며, 전이는 `definitions/*.json`과 실행 코드의 결과로 결정한다.
 - 일반 실행은 관측, 한 번의 정규화, 한 번의 `evaluateWorkflowDefinition` 호출이라는 단일 경로를 따른다.
+- 현재 사용자 요청, 읽기 전용 관측 상태, 선택된 Workflow Definition을 현재 작업의 입력으로 사용한다. 이전 대화의 단계 설명만으로 현재 상태나 작업을 추론하지 않는다.
 - 사용자 결정은 사용자가 확정하고, 실행 주체는 확정된 범위만 수행한다. 규칙 불일치나 계약 실패가 발생하면 계약이 제시한 사유와 재개 조건으로 중단한다.
 
 ## 사용 범위 예시
@@ -136,37 +137,12 @@ host가 맡으며 이 함수 자체는 GitHub나 로그를 직접 읽거나 변�
 Definition이 `completed`를 반환한 뒤에만 별도 `workflow_handoff`를 산출한다. 후속 Workflow 시작과 부모 재평가 실행은
 호출 host 책임이다.
 
-- 기존 기능변경 이슈 방향이면 `PR-7`에서 사용자가 고른 정확한 대상 Issue ID까지 입력돼야 선택이 완료된다. 기존 대상 ID 입력이
-  없거나 모호하면 이 사용자 결정 단계에서 다시 묻는다. ID 선택 fact가 true여도 실제 번호가 `PR-9` 실행 요청에 전달되지 않으면
-  실행을 중단한다. `PR-9`에서는 사용자가 고른 정확한 대상 Issue ID를 원본 정책검토 이슈와 GitHub related-issue
-  관계로 먼저 기록한다. 관계가 관측된 뒤 `PR-10`에서 원본을 닫고, `PR-11`에서 같은 기존 대상 이슈를 갱신한다.
-- `policy-review`가 `PR-11`로 완료되고 선택 방향이 기존 기능변경 이슈이면 정책검토를 끝낸다. 기존 대상 이슈를 갱신했더라도
-  기능변경 Workflow를 자동 재개하지 않는다. 기존 대상 방향을 선택할 때 사용자가 정확한 Issue ID도 명시해야 하며, ID가
-  모호하면 해당 사용자 결정 단계에서 다시 묻는다. 확정된 ID는 원본 정책검토 이슈의 GitHub related-issue 관계로 기록하고,
-  재개 때 같은 관계에서 읽는다. 기록된 관계가 누락되거나 모순되면 재선택을 묻지 않고 기록·조회 원인을 바로잡도록 중단한다.
-- `policy-review`가 `PR-12`로 완료되고 선택 방향이 새 기능변경 이슈이면 그때 `feature-change`를 시작한다. 시작 시
-  `feature_change_entry_source=policy_review`를 전달한다. 새 이슈 생성은 `feature-change` Workflow가 맡는다.
-- `feature-proposal`이 선택 방향을 원본 이슈에 반영하고 원본 이슈를 닫아 완료되면, 오케스트레이션은 기록된 방향에 따라
-  `policy-review` 또는 `feature-change` 하나를 시작한다. `policy-review` 진입에는
-  `policy_review_entry_source=feature_proposal`, `feature-change` 진입에는
-  `feature_change_entry_source=feature_proposal`을 전달한다.
-  새 이슈 생성은 선택된 후속 Workflow가 맡으며, 새 이슈는 원본 이슈와 GitHub 이슈 관계로 연결한다.
-- 후속 Workflow는 앞선 Workflow의 완료 전에 시작하지 않는다. 전환 방향과 source 이슈의 현재 상태를 새 Workflow 입력으로
-  구성하며, 후속 Workflow가 이미 시작됐다고 완료 전에 기록하지 않는다.
+호출 host는 `workflow_handoff`의 전환 방향과 기준 이슈를 다음 Workflow 입력으로 구성하고, 완료되지 않은 Workflow의 후속
+작업을 먼저 시작하지 않는다. 부모 Workflow 재평가도 handoff가 반환된 경우에만 시작한다.
 
-정책검토에서 기존 기능변경 대상을 선택한 경우 정확한 대상 Issue를 원본 정책검토 Issue와 GitHub 이슈 관계로 기록하고,
-재개 시 이 관계를 읽어 같은 대상을 사용한다. 관계가 없거나 모순되면 제목이나 관련성으로 대상을 추측하지 않고 멈춰 기록·조회
-원인을 바로잡는다.
-
-`feature-change`와 `feature-fix`의 계획은 구현 단위와 병렬 진행 구성을 포함해 사용자 승인을 받은 뒤 실행한다. 오케스트레이션은
-승인된 계획을 그대로 실행하고 구현 단위를 임의로 나누거나 병합하거나 병렬 구성을 바꾸지 않는다. 각 구현 단위 자식 요청에는
-시작 시 보존한 `parent_workflow_id`, 원본 `source_issue_id`, 해당 `implementation_unit_id`를 전달한다. 구현 흐름이 완료되면
-`FI-36`은 활성 요청과 로그의 부모 Workflow·원본 이슈·구현 단위가 모두 일치할 때만 같은 부모 Definition을 시작점부터
-재평가하도록 handoff를 반환한다. 해당 부모 작업 단계가 원본 이슈의 현재 반영 상태와 자체 완료 조건을 판단한다. 공통
-`implementation`을 시작할 때 별도 시작 승인을 추가로 묻지 않는다. 사용자 승인 계획이 정한 구현 단위별 시작 요청은
-`selectNextImplementationGroup`이 승인된 `실행 그룹` 순서에 따라 산출한다. 같은 그룹의 요청은 병렬로 시작하고, 다음 그룹은
-현재 그룹의 모든 단위가 완료된 뒤에만 산출한다. 함수는 side effect 없이 시작 후보를 반환하며, 실제 자식 Workflow 시작 및 결과
-관측 연결은 호출 host 책임이다.
+후속 Workflow의 사용자 선택, 대상 식별, related-issue 관계, 실행 그룹 및 부모·자식 요청 연결은 현재 Definition과 정규화 fact로
+판정한다. 세부 사용자 입력 규칙은 `user-decision-contract.md`, 실행 범위와 후속 실행 규칙은
+`structured-execution-contract.md`, 상태 근거와 출처 확인은 `state-observation-contract.md`의 적용 규칙을 따른다.
 
 기능변경 계획이 확정되면 `github-templates.md` 계약에 따라 기존 이슈 본문에 계획을 반영한다. `작업 범위`에는 각 브랜치/PR
 단위 ID와 해당 단위의 작업 내용을 일대일로 기록하고, `완료 기준`에는 같은 ID와 작업 내용이 일대일로 대응하는 미완료 체크항목을 둔다.

@@ -47,6 +47,8 @@ description: GitHub 이슈와 PR의 관측 상태를 선언형 워크플로 정�
 - 현재 작업에 사용자 선택지가 있거나 재개 요청의 사용자 입력을 해석할 때 `references/user-decision-contract.md`
 - 리뷰를 실행·정규화·게시·대응할 때 `references/review-runtime-contract.md`
 - 선택한 리뷰 실행 모드가 `claude/*`일 때 `references/claude-review-executor-contract.md`
+- 현재 작업이 원본 이슈를 반영·종료하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때
+  `references/issue-transition-execution-contract.md`
 - 중단·재개를 판정할 때 `references/structured-execution-contract.md`
 - 확정된 작업을 자동 실행할 때 `references/structured-execution-contract.md`
 - 실제 명령의 권한 경로를 판정하거나 실행 직전에 재판정할 때 `references/command-execution-path-contract.md`
@@ -140,9 +142,10 @@ Definition이 `completed`를 반환한 뒤에만 별도 `workflow_handoff`를 �
 호출 host는 `workflow_handoff`의 전환 방향과 기준 이슈를 다음 Workflow 입력으로 구성하고, 완료되지 않은 Workflow의 후속
 작업을 먼저 시작하지 않는다. 부모 Workflow 재평가도 handoff가 반환된 경우에만 시작한다.
 
-후속 Workflow의 사용자 선택, 대상 식별, related-issue 관계, 실행 그룹 및 부모·자식 요청 연결은 현재 Definition과 정규화 fact로
-판정한다. 세부 사용자 입력 규칙은 `user-decision-contract.md`, 실행 범위와 후속 실행 규칙은
-`structured-execution-contract.md`, 상태 근거와 출처 확인은 `state-observation-contract.md`의 적용 규칙을 따른다.
+후속 Workflow의 사용자 선택, 대상 식별, related-issue 관계, 실행 그룹 및 부모·자식 요청 연결은 현재 Definition과 정규화
+fact로 판정한다. 이슈 전환 작업의 실행 순서와 대상 연결은 `issue-transition-execution-contract.md`, 세부 사용자 입력 규칙은
+`user-decision-contract.md`, 공통 실행 범위와 후속 실행 규칙은 `structured-execution-contract.md`, 상태 근거와 출처 확인은
+`state-observation-contract.md`의 적용 규칙을 따른다.
 
 기능변경 계획이 확정되면 `github-templates.md` 계약에 따라 기존 이슈 본문에 계획을 반영한다. `작업 범위`에는 각 브랜치/PR
 단위 ID와 해당 단위의 작업 내용을 일대일로 기록하고, `완료 기준`에는 같은 ID와 작업 내용이 일대일로 대응하는 미완료 체크항목을 둔다.
@@ -155,12 +158,6 @@ Definition이 `completed`를 반환한 뒤에만 별도 `workflow_handoff`를 �
 `action_required.user_decision_options`에 값이 있으면 `user-decision-contract.md`를 읽고 사용자 결정으로
 멈춘다. 결정 대상과 선택지를 번호 목록으로 제시하고 계약이 허용한 입력으로 결정값을 확정한다. 사용자가
 확정한 값은 다음 상태 묶음의 사용자 관측값으로 정규화하고, 실행 주체에는 확정된 결정값만 전달한다.
-
-`policy-review/PR-7`에서 기존 기능변경 이슈를 고를 때는 방향과 정확한 대상 Issue ID를 같은 사용자 결정에 포함한다.
-예를 들어 `기존 기능변경 이슈 반영, 대상 Issue ID: #83`처럼 받는다. ID가 빠졌거나 후보를 구별할 수 없으면 PR-7을 완료하지
-않고 정확한 번호를 다시 요청한다. `feature_change_transition_target_issue_selected=true`는 exact ID가 명시된 경우에만 정규화한다.
-재개할 때는 이미 기록된 GitHub related-issue 관계에서 같은 선택을 복원하며, 관계 기록 전 중단이었다면 같은 요청의 원래 결정 또는
-구조화 실행 요청에서 ID를 복원한다. 이 근거가 누락된 경우 새 선택을 받지 말고 관측 기록을 바로잡는다.
 
 ## 전용 스킬 연결
 

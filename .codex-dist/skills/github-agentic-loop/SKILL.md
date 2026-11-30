@@ -47,7 +47,8 @@ description: GitHub 이슈와 PR의 관측 상태를 선언형 워크플로 정�
 - 현재 작업에 사용자 선택지가 있거나 재개 요청의 사용자 입력을 해석할 때 `references/user-decision-contract.md`
 - 리뷰를 실행·정규화·게시·대응할 때 `references/review-runtime-contract.md`
 - 선택한 리뷰 실행 모드가 `claude/*`일 때 `references/claude-review-executor-contract.md`
-- 현재 작업이 원본 이슈를 반영·종료하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때
+- 현재 작업이 원본 이슈의 방향·범위를 반영하거나 원본 이슈를 종료하거나, 후속 이슈의 전환 방향·대상을 선택하거나
+  원본·후속 이슈 관계를 기록하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때
   `references/issue-transition-execution-contract.md`
 - 중단·재개를 판정할 때 `references/structured-execution-contract.md`
 - 확정된 작업을 자동 실행할 때 `references/structured-execution-contract.md`

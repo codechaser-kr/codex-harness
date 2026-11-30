@@ -273,7 +273,7 @@ test("issue transition execution details are loaded from a scoped contract", asy
 
   assert.match(
     skill,
-    /원본 이슈를 반영·종료하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때[\s\S]*issue-transition-execution-contract\.md/,
+    /원본 이슈의 방향·범위를 반영하거나 원본 이슈를 종료하거나, 후속 이슈의 전환 방향·대상을 선택하거나[\s\S]*원본·후속 이슈 관계를 기록하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때[\s\S]*issue-transition-execution-contract\.md/,
   );
   assert.match(skill, /이슈 전환 작업의 실행 순서와 대상 연결은 `issue-transition-execution-contract\.md`/);
   assert.doesNotMatch(skill, /PR-7|feature_change_transition_target_issue_selected|대상 Issue ID: #83/);

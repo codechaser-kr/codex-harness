@@ -106,8 +106,9 @@ GitHub 관측이므로 각 fact의 `source_reference`에도 동일한 이슈 번
 가리킨다. 관련 fact를 함께 사용할 때는 각 source identity와 대상 ID를 별도로 대조한다. 따라서
 `source_identifiers`에 활성 이슈가 포함됐다는 이유만으로 다른 fact의 출처를 허용하지 않으며, 모든 fact의
 `source_reference`를 활성 이슈로 일괄 치환하지도 않는다.
-관련 이슈 관계 fact는 관계를 기록한 원본 이슈를 source identity로 유지한다. 관계와 후속 결과를 함께 관측할 때는 두 fact의
-대상 ID가 같은지 확인하고, 출처나 대상 식별이 누락되거나 충돌하면 evaluator가 사용하기 전에 중단한다.
+관련 이슈 관계 fact는 관계를 기록한 이슈를 `source_reference=issue #<ID>`로 식별하고, 대상 이슈를
+`field_reference=related_issues[issue #<ID>]` 형식으로 식별한다. 관계와 후속 결과를 함께 관측할 때는 두 fact의 대상 ID가
+같은지 확인하고, 출처나 대상 식별이 누락되거나 충돌하면 evaluator가 사용하기 전에 중단한다.
 
 실행 주체·session·permission·tool·command path 식별, `performed_actions`, `verification_results`,
 `postconditions_satisfied`, `residual_risks_or_failure_reasons`를 함께 반환해야 한다. `changed_files`와

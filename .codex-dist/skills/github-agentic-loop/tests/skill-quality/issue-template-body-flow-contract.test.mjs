@@ -153,6 +153,16 @@ async function readWorkflow(name) {
   return JSON.parse(await read(workflowPaths[name]));
 }
 
+function factIds(value) {
+  if (Array.isArray(value)) return value.flatMap(factIds);
+  if (!value || typeof value !== "object") return [];
+
+  return [
+    ...(typeof value.fact_id === "string" ? [value.fact_id] : []),
+    ...Object.values(value).flatMap(factIds),
+  ];
+}
+
 test("the four issue templates retain their own section names and order", async () => {
   for (const template of templates) {
     const body = await read(template.path);
@@ -185,6 +195,64 @@ test("body-reflection workflow actions map to their template issue updates", asy
       `${actionId} does not observe ${expectedFact}`,
     );
   }
+});
+
+test("every issue-body reflection action is covered by the location-resolution contract", async () => {
+  const workflows = new Map(
+    await Promise.all(
+      Object.keys(workflowPaths).map(async (name) => [name, await readWorkflow(name)]),
+    ),
+  );
+  const reflectedActions = [...workflows].flatMap(([workflowName, workflow]) =>
+    workflow.transitions
+      .filter(
+        ({ completion_predicate, executor_reference }) =>
+          executor_reference === "github-simple-executor" &&
+          factIds(completion_predicate).some((factId) => factId.endsWith("_reflected")),
+      )
+      .map(({ task_action_id }) => `${workflowName}/${task_action_id}`),
+  );
+  const registeredActions = issueBodyWriters.map(([workflowName, actionId]) =>
+    `${workflowName}/${actionId}`,
+  );
+
+  assert.deepEqual(reflectedActions.sort(), registeredActions.sort());
+
+  const contract = await read(new URL("references/issue-body-structure-contract.md", workflowRoot));
+  for (const requiredField of ["작업", "대상", "근거", "위치", "변경", "보존"]) {
+    assert.ok(contract.includes(`| ${requiredField} |`), `missing body location-map field: ${requiredField}`);
+  }
+  assert.match(contract, /정확한 섹션 경로/);
+  assert.match(contract, /구조화 실행 요청에 포함/);
+  assert.match(contract, /위치를 하나로 정할 수 없으면[\s\S]*사용자에게 제시해 결정/);
+
+  const executor = await read(new URL("github-simple-executor/SKILL.md", skillRoot));
+  assert.match(executor, /본문 반영 위치표/);
+  assert.match(executor, /섹션 경로.*변경값과 보존 범위/);
+  assert.match(executor, /위치 선택이나 확정 내용의 재해석은 하지 않는다/);
+  assert.match(executor, /대상·섹션 경로·변경값을 유일하게 확인할 수 없으면 수행하지 않고/);
+});
+
+test("every issue-body creation action is connected to its template Skill", async () => {
+  const workflows = new Map(
+    await Promise.all(
+      Object.keys(workflowPaths).map(async (name) => [name, await readWorkflow(name)]),
+    ),
+  );
+  const createdActions = [...workflows].flatMap(([workflowName, workflow]) =>
+    workflow.transitions
+      .filter(
+        ({ completion_predicate, executor_reference }) =>
+          executor_reference === "github-simple-executor" &&
+          factIds(completion_predicate).some((factId) => factId.endsWith("_issue_created")),
+      )
+      .map(({ task_action_id }) => `${workflowName}/${task_action_id}`),
+  );
+  const registeredActions = issueCreationStages.map(([workflowName, , createId]) =>
+    `${workflowName}/${createId}`,
+  );
+
+  assert.deepEqual(createdActions.sort(), registeredActions.sort());
 });
 
 test("each issue type connects its draft Skill to the matching issue creation action", async () => {

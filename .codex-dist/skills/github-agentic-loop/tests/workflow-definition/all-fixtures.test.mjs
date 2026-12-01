@@ -17,6 +17,7 @@ import "./feature-fix.test.mjs";
 import "./implementation.test.mjs";
 import "../validation-mode/validation-mode-contract.test.mjs";
 import "../validation-mode/agent-lifecycle-contract.test.mjs";
+import "../skill-quality/issue-template-body-flow-contract.test.mjs";
 import "../skill-quality/skill-structure-contract.test.mjs";
 import "../skill-quality/reference-boundary-contract.test.mjs";
 
@@ -103,6 +104,7 @@ const requiredArtifacts = [
   "tests/workflow-definition/fixtures/implementation-states.json",
   "tests/validation-mode/validation-mode-contract.test.mjs",
   "tests/validation-mode/agent-lifecycle-contract.test.mjs",
+  "tests/skill-quality/issue-template-body-flow-contract.test.mjs",
   "tests/skill-quality/skill-structure-contract.test.mjs",
   "tests/skill-quality/reference-boundary-contract.test.mjs",
 ];

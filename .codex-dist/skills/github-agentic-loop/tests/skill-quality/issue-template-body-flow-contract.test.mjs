@@ -84,6 +84,11 @@ const issueCreationStages = [
   ["feature-fix", "FF-1", "FF-2", "feature_fix_issue_created"],
 ];
 
+const sourceIssueRelationStages = [
+  ["feature-proposal", "FP-2", "FP-9", "FP-3", "feature_proposal_source_issue_present", "feature_proposal_source_issue_related"],
+  ["feature-fix", "FF-2", "FF-9", "FF-3", "feature_fix_source_issue_present", "feature_fix_source_issue_related"],
+];
+
 const bodyReaders = [
   {
     name: "feature-proposal-triage",
@@ -276,6 +281,36 @@ test("each issue type connects its draft Skill to the matching issue creation ac
       `${createId} does not observe ${expectedFact}`,
     );
   }
+});
+
+test("source-linked issue creation records its GitHub relation before downstream workflow work", async () => {
+  const workflows = new Map(
+    await Promise.all(
+      Object.keys(workflowPaths).map(async (name) => [name, await readWorkflow(name)]),
+    ),
+  );
+  const transitionContract = await read(new URL("references/issue-transition-execution-contract.md", workflowRoot));
+
+  for (const [workflowName, createId, relationId, nextId, sourcePresentFact, relationFact] of sourceIssueRelationStages) {
+    const transitions = workflows.get(workflowName).transitions;
+    const create = transitions.find(({ task_action_id }) => task_action_id === createId);
+    const relation = transitions.find(({ task_action_id }) => task_action_id === relationId);
+    const next = transitions.find(({ task_action_id }) => task_action_id === nextId);
+
+    assert.deepEqual(create.next_transition_rules.map(({ condition, task_action_id }) => [condition?.fact_id, condition?.value, task_action_id]), [
+      [sourcePresentFact, true, relationId],
+      [sourcePresentFact, false, nextId],
+    ]);
+    assert.equal(relation.executor_reference, "github-simple-executor");
+    assert.ok(JSON.stringify(relation.completion_predicate).includes(relationFact));
+    assert.deepEqual(relation.next_transition_rules, [{ condition: null, task_action_id: nextId }]);
+    assert.ok(JSON.stringify(next.normalized_fact_conditions).includes(sourcePresentFact));
+    assert.ok(JSON.stringify(next.normalized_fact_conditions).includes(relationFact));
+  }
+
+  assert.match(transitionContract, /새 기능제안·기능결함의 관계 기록/);
+  assert.match(transitionContract, /source-present\s+fact evidence가 가리키는 정확한 원본 Issue ID/);
+  assert.match(transitionContract, /현재 `source_issue_id`가 생성된 새 이슈를 가리키게 된 뒤에도 원본 ID/);
 });
 
 test("issue creation and downstream Skills activate the shared body-structure contract", async () => {

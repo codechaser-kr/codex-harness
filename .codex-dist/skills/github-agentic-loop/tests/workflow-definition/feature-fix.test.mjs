@@ -35,6 +35,8 @@ function validObservations() {
     observation("fix_analysis_result_usable", true, "skill_output", "fix-analysis"),
     observation("all_planned_work_units_merged", true, "github_state", "issue #95 linked PRs"),
     observation("feature_fix_issue_created", true, "github_state", "issue #95"),
+    observation("feature_fix_source_issue_present", true, "local_state", "issue #142", "workflow_context.origin_source_issue_id"),
+    observation("feature_fix_source_issue_related", false, "github_state", "issue #95", "related_issues[issue #142]"),
     observation("fix_analysis_confirmed", true, "user_input", "analysis decision"),
     observation("fix_plan_confirmed", true, "user_input", "fix plan decision"),
     observation("feature_fix_plan_reflected", true, "github_state", "issue #95"),
@@ -61,18 +63,23 @@ test("feature-fix definition has the exact identity, task IDs, evidence, and dir
   assert.equal(definition.workflow_id, "feature-fix");
   assert.equal(Object.keys(states).length, 12);
   assert.deepEqual(definition.transitions.map((transition) => transition.task_action_id), [
-    "FF-1", "FF-2", "FF-3", "FF-4", "FF-5", "FF-6", "FF-7", "FF-8",
+    "FF-1", "FF-2", "FF-3", "FF-4", "FF-5", "FF-6", "FF-7", "FF-8", "FF-9",
   ]);
   assert.equal(JSON.stringify(definition).includes('"priority"'), false);
-  assert.equal(Object.keys(definition.facts).length, 12);
+  assert.equal(Object.keys(definition.facts).length, 14);
 
-  for (const transition of definition.transitions.slice(0, -1)) {
+  for (const transition of definition.transitions.filter(({ task_action_id }) => !["FF-2", "FF-8", "FF-9"].includes(task_action_id))) {
     assert.deepEqual(transition.next_transition_rules, [{
       condition: null,
       task_action_id: definition.transitions[definition.transitions.indexOf(transition) + 1].task_action_id,
     }]);
   }
-  assert.deepEqual(definition.transitions.at(-1).next_transition_rules, []);
+  const create = definition.transitions.find(({ task_action_id }) => task_action_id === "FF-2");
+  assert.deepEqual(create.next_transition_rules.map(({ task_action_id }) => task_action_id), ["FF-9", "FF-3"]);
+  assert.deepEqual(definition.transitions.find(({ task_action_id }) => task_action_id === "FF-9").next_transition_rules, [
+    { condition: null, task_action_id: "FF-3" },
+  ]);
+  assert.deepEqual(definition.transitions.at(7).next_transition_rules, []);
 
   assert.equal(definition.transitions.find((item) => item.task_action_id === "FF-6").executor_reference, null);
   assert.equal(definition.transitions.find((item) => item.task_action_id === "FF-8").executor_reference, null);
@@ -136,6 +143,31 @@ test("feature-fix representative states resolve to exactly one expected action o
   assert.deepEqual(definition, definitionBefore);
 });
 
+test("feature-fix records a source issue before analysis and skips relation work when absent", async () => {
+  const [definition, states] = await Promise.all([readJson(definitionUrl), readJson(statesUrl)]);
+  const noSource = evaluateWorkflowDefinition(definition, states.created_issue);
+  assert.equal(noSource.status, "action_required");
+  assert.equal(noSource.task_action_id, "FF-3");
+
+  const sourceIssueProvided = {
+    ...states.created_issue,
+    feature_fix_source_issue_present: true,
+    feature_fix_source_issue_related: false,
+  };
+  const relationRequired = evaluateWorkflowDefinition(definition, sourceIssueProvided);
+  assert.equal(relationRequired.status, "action_required");
+  assert.equal(relationRequired.task_action_id, "FF-9");
+  assert.equal(relationRequired.executor_reference, "github-simple-executor");
+
+  const relationRecorded = {
+    ...sourceIssueProvided,
+    feature_fix_source_issue_related: true,
+  };
+  const analysisReady = evaluateWorkflowDefinition(definition, relationRecorded);
+  assert.equal(analysisReady.status, "action_required");
+  assert.equal(analysisReady.task_action_id, "FF-3");
+});
+
 test("feature-fix cannot start fix-plan before usable, user-confirmed analysis", async () => {
   const [definition, states] = await Promise.all([readJson(definitionUrl), readJson(statesUrl)]);
   for (const factId of ["fix_analysis_result_usable", "fix_analysis_confirmed"]) {
@@ -193,9 +225,30 @@ test("feature-fix adapter accepts exact sources and returns copied facts in defi
     source_reference: "fix-plan",
     field_reference: "facts.fix_plan_proposal_usable",
   }]);
+  assert.equal(result.normalized_fact_state.feature_fix_source_issue_present, true);
   assert.notEqual(result.evidence_by_fact.feature_fix_requested[0], observations[1]);
   assert.deepEqual(definition, definitionBefore);
   assert.deepEqual(observations, observationsBefore);
+});
+
+test("feature-fix source relation evidence preserves the exact source issue ID", async () => {
+  const definition = await readJson(definitionUrl);
+  const result = normalizeFeatureFixFacts(definition, [
+    observation("feature_fix_source_issue_present", true, "local_state", "issue #142", "workflow_context.origin_source_issue_id"),
+    observation("feature_fix_source_issue_related", true, "github_state", "issue #95", "related_issues[issue #142]"),
+  ]);
+
+  assert.equal(result.status, "normalized");
+  assert.deepEqual(result.evidence_by_fact.feature_fix_source_issue_present, [{
+    source_kind: "local_state",
+    source_reference: "issue #142",
+    field_reference: "workflow_context.origin_source_issue_id",
+  }]);
+  assert.deepEqual(result.evidence_by_fact.feature_fix_source_issue_related, [{
+    source_kind: "github_state",
+    source_reference: "issue #95",
+    field_reference: "related_issues[issue #142]",
+  }]);
 });
 
 test("feature-fix adapter rejects missing and unexpected source contracts before observation validation", async () => {

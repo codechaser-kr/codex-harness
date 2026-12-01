@@ -31,6 +31,8 @@ function validObservations() {
     observation("feature_proposal_direction_reflected", true, "github_state", "issue #93"),
     observation("feature_proposal_draft_confirmed", true, "user_input", "draft decision"),
     observation("feature_proposal_issue_closed", true, "github_state", "issue #93"),
+    observation("feature_proposal_source_issue_present", true, "local_state", "issue #141", "workflow_context.origin_source_issue_id"),
+    observation("feature_proposal_source_issue_related", false, "github_state", "issue #93", "related_issues[issue #141]"),
     observation("feature_proposal_direction", "feature_change", "user_input", "direction decision"),
     observation("feature_proposal_issue_created", true, "github_state", "issue #93"),
   ];
@@ -58,7 +60,7 @@ test("feature-proposal definition parses and passes structural and semantic vali
   assert.equal(Object.keys(states).length, 12);
   assert.deepEqual(
     definition.transitions.map((transition) => transition.task_action_id),
-    ["FP-1", "FP-2", "FP-3", "FP-4", "FP-5", "FP-6", "FP-7", "FP-8"],
+    ["FP-1", "FP-2", "FP-3", "FP-4", "FP-5", "FP-6", "FP-7", "FP-8", "FP-9"],
   );
   assert.equal(Object.hasOwn(definition.facts, "next_workflow"), false);
   assert.equal(Object.hasOwn(definition.facts, "feature_proposal_policy_review_transition_completed"), false);
@@ -102,6 +104,31 @@ test("feature-proposal evaluation returns the required action for each represent
     assert.deepEqual(state, stateBefore, name);
   }
   assert.deepEqual(definition, definitionBefore);
+});
+
+test("feature-proposal records a source issue before triage and skips relation work when absent", async () => {
+  const [definition, states] = await Promise.all([readJson(definitionUrl), readJson(statesUrl)]);
+  const noSource = evaluateWorkflowDefinition(definition, states.created_issue);
+  assert.equal(noSource.status, "action_required");
+  assert.equal(noSource.task_action_id, "FP-3");
+
+  const sourceIssueProvided = {
+    ...states.created_issue,
+    feature_proposal_source_issue_present: true,
+    feature_proposal_source_issue_related: false,
+  };
+  const relationRequired = evaluateWorkflowDefinition(definition, sourceIssueProvided);
+  assert.equal(relationRequired.status, "action_required");
+  assert.equal(relationRequired.task_action_id, "FP-9");
+  assert.equal(relationRequired.executor_reference, "github-simple-executor");
+
+  const relationRecorded = {
+    ...sourceIssueProvided,
+    feature_proposal_source_issue_related: true,
+  };
+  const triageReady = evaluateWorkflowDefinition(definition, relationRecorded);
+  assert.equal(triageReady.status, "action_required");
+  assert.equal(triageReady.task_action_id, "FP-3");
 });
 
 test("feature-proposal completes each branch when its own close conditions are met", async () => {
@@ -164,9 +191,30 @@ test("feature-proposal adapter maps observations in definition order and preserv
     source_reference: "direction decision",
     field_reference: "facts.feature_proposal_direction",
   }]);
+  assert.equal(result.normalized_fact_state.feature_proposal_source_issue_present, true);
   assert.notEqual(result.evidence_by_fact.feature_proposal_requested[0], observations[0]);
   assert.deepEqual(definition, definitionBefore);
   assert.deepEqual(observations, observationsBefore);
+});
+
+test("feature-proposal source relation evidence preserves the exact source issue ID", async () => {
+  const definition = await readJson(definitionUrl);
+  const result = normalizeFeatureProposalFacts(definition, [
+    observation("feature_proposal_source_issue_present", true, "local_state", "issue #141", "workflow_context.origin_source_issue_id"),
+    observation("feature_proposal_source_issue_related", true, "github_state", "issue #93", "related_issues[issue #141]"),
+  ]);
+
+  assert.equal(result.status, "normalized");
+  assert.deepEqual(result.evidence_by_fact.feature_proposal_source_issue_present, [{
+    source_kind: "local_state",
+    source_reference: "issue #141",
+    field_reference: "workflow_context.origin_source_issue_id",
+  }]);
+  assert.deepEqual(result.evidence_by_fact.feature_proposal_source_issue_related, [{
+    source_kind: "github_state",
+    source_reference: "issue #93",
+    field_reference: "related_issues[issue #141]",
+  }]);
 });
 
 test("feature-proposal adapter rejects wrong observation sources atomically", async () => {

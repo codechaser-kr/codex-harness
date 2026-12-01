@@ -4,6 +4,8 @@ const SOURCE_CONTRACTS = new Map([
   ["feature_fix_requested", { sourceKind: "user_input" }],
   ["feature_fix_draft_confirmed", { sourceKind: "user_input" }],
   ["feature_fix_issue_created", { sourceKind: "github_state" }],
+  ["feature_fix_source_issue_present", { sourceKind: "local_state" }],
+  ["feature_fix_source_issue_related", { sourceKind: "github_state" }],
   ["fix_analysis_result_usable", { sourceKind: "skill_output", sourceReference: "fix-analysis" }],
   ["fix_analysis_confirmed", { sourceKind: "user_input" }],
   ["fix_plan_proposal_usable", { sourceKind: "skill_output", sourceReference: "fix-plan" }],

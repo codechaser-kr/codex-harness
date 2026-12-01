@@ -295,6 +295,9 @@ test("issue transition execution details are loaded from a scoped contract", asy
     /새 이슈 번호를 닫힌 원본 이슈에 독립된 완료 fact로 기록하지[\s\S]*않는다/,
   );
   assert.match(issueTransition, /최초 `PR-7` 선택은 정확한 Issue ID/);
+  assert.match(issueTransition, /`FP-2`와 `FF-2`는 새 이슈 생성만 완료/);
+  assert.match(issueTransition, /`FP-9`와 `FF-9` 실행 요청에서 `base_issue_or_pr`는 생성된 새 이슈/);
+  assert.match(issueTransition, /source-present\s+fact evidence가 가리키는 정확한 원본 Issue ID/);
   assert.match(
     issueTransition,
     /선택 기록이 이미 존재해야 하는 재개에서는[\s\S]*재선택을[\s\S]*대신 요구하지 않고 관계의 기록·조회 원인을 바로잡는다/,

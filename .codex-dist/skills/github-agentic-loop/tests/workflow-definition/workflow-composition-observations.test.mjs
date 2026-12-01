@@ -189,6 +189,7 @@ test("runtime allows missing source issue IDs only before the first issue exists
     log: [
       observed("feature_proposal_requested", true, "user_input", "request-new-issue"),
       observed("feature_proposal_draft_confirmed", true, "user_input", "request-new-issue"),
+      observed("feature_proposal_source_issue_present", false, "local_state", "workflow-log:request-new-issue", "workflow_context.origin_source_issue_id"),
     ],
   });
   assert.equal(afterCreation.status, "stopped");
@@ -203,6 +204,7 @@ test("source-linked proposal and fix creation records the exact originating issu
     relationTask,
     nextTask,
     createdFact,
+    draftConfirmedFact,
     sourcePresentFact,
     relatedFact,
   } of [
@@ -212,6 +214,7 @@ test("source-linked proposal and fix creation records the exact originating issu
       relationTask: "FP-9",
       nextTask: "FP-3",
       createdFact: "feature_proposal_issue_created",
+      draftConfirmedFact: "feature_proposal_draft_confirmed",
       sourcePresentFact: "feature_proposal_source_issue_present",
       relatedFact: "feature_proposal_source_issue_related",
     },
@@ -221,6 +224,7 @@ test("source-linked proposal and fix creation records the exact originating issu
       relationTask: "FF-9",
       nextTask: "FF-3",
       createdFact: "feature_fix_issue_created",
+      draftConfirmedFact: "feature_fix_draft_confirmed",
       sourcePresentFact: "feature_fix_source_issue_present",
       relatedFact: "feature_fix_source_issue_related",
     },
@@ -233,6 +237,7 @@ test("source-linked proposal and fix creation records the exact originating issu
         issueId: 203,
         github: [issueCreated],
         log: [
+          observed(draftConfirmedFact, true, "user_input", "draft decision"),
           observed(sourcePresentFact, false, "local_state", "workflow-log:request-203", "workflow_context.origin_source_issue_id"),
         ],
       });
@@ -251,7 +256,7 @@ test("source-linked proposal and fix creation records the exact originating issu
         taskActionId: createTask,
         issueId: 203,
         github: [issueCreated],
-        log: [sourceEvidence],
+        log: [observed(draftConfirmedFact, true, "user_input", "draft decision"), sourceEvidence],
       });
       assert.equal(relationRequired.status, "action_required");
       assert.equal(relationRequired.evaluation.task_action_id, relationTask);

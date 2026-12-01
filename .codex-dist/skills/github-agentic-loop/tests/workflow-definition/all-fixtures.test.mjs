@@ -15,6 +15,7 @@ import "./policy-review.test.mjs";
 import "./feature-change.test.mjs";
 import "./feature-fix.test.mjs";
 import "./implementation.test.mjs";
+import "./workflow-composition-observations.test.mjs";
 import "../validation-mode/validation-mode-contract.test.mjs";
 import "../validation-mode/agent-lifecycle-contract.test.mjs";
 import "../skill-quality/issue-template-body-flow-contract.test.mjs";
@@ -91,6 +92,7 @@ const requiredArtifacts = [
   "tests/workflow-definition/feature-change.test.mjs",
   "tests/workflow-definition/feature-fix.test.mjs",
   "tests/workflow-definition/implementation.test.mjs",
+  "tests/workflow-definition/workflow-composition-observations.test.mjs",
   "tests/workflow-definition/all-fixtures.test.mjs",
   "tests/workflow-definition/fixtures/structural-valid.json",
   "tests/workflow-definition/fixtures/structural-invalid.json",

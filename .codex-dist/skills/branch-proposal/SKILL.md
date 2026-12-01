@@ -10,6 +10,7 @@ description: Workflow Engine 구현 흐름에서 기준 이슈와 구현 계획�
 ## 먼저 읽을 문서
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``브랜치 제안(`branch-proposal`) 출력 판정 규칙`` 섹션만 읽는다.
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -18,6 +19,8 @@ description: Workflow Engine 구현 흐름에서 기준 이슈와 구현 계획�
 - 구현 단위
 - 관련 계획 문서 또는 구현 계획
 - 저장소의 기존 브랜치 이름 관례
+
+기능변경 이슈에서 구현 단위를 확인할 때는 `추가 정보 > 세부 구현 계획 > 브랜치/PR 단위`의 해당 단위 ID와 작업 내용을 사용하고, `작업 범위는 어디까지인가요?` 및 `완료 기준은 무엇인가요?`의 같은 ID 항목과 대조한다.
 
 ## Topic 생성 기준
 

@@ -93,10 +93,10 @@ GitHub 관측이므로 각 fact의 `source_reference`에도 동일한 이슈 번
 
 | Workflow | 활성 원본 이슈 출처와 대조하는 fact |
 | --- | --- |
-| `feature-proposal` | `feature_proposal_issue_created`, `feature_proposal_direction_reflected`, `feature_proposal_issue_closed` |
+| `feature-proposal` | `feature_proposal_issue_created`, `feature_proposal_source_issue_related`, `feature_proposal_direction_reflected`, `feature_proposal_issue_closed` |
 | `policy-review` | `policy_review_issue_created`, `policy_design_reflected`, `design_document_result_reflected`, `feature_change_transition_reflected`, `feature_change_transition_target_related`, `policy_review_issue_closed` |
 | `feature-change` | `feature_change_issue_created`, `feature_plan_reflected`, `all_planned_work_units_merged`, `all_completion_items_reflected`, `feature_change_issue_closed` |
-| `feature-fix` | `feature_fix_issue_created`, `feature_fix_plan_reflected`, `all_planned_work_units_merged`, `all_completion_items_reflected`, `feature_fix_issue_closed` |
+| `feature-fix` | `feature_fix_issue_created`, `feature_fix_source_issue_related`, `feature_fix_plan_reflected`, `all_planned_work_units_merged`, `all_completion_items_reflected`, `feature_fix_issue_closed` |
 | `implementation` | `implementation_plan_reflected` |
 
 `*_issue_created` fact는 새 Workflow의 Issue를 가리킨다. 최초 생성 요청에는 `source_issue_id`가 없을 수 있어 이때는
@@ -106,9 +106,24 @@ GitHub 관측이므로 각 fact의 `source_reference`에도 동일한 이슈 번
 가리킨다. 관련 fact를 함께 사용할 때는 각 source identity와 대상 ID를 별도로 대조한다. 따라서
 `source_identifiers`에 활성 이슈가 포함됐다는 이유만으로 다른 fact의 출처를 허용하지 않으며, 모든 fact의
 `source_reference`를 활성 이슈로 일괄 치환하지도 않는다.
-관련 이슈 관계 fact는 관계를 기록한 이슈를 `source_reference=issue #<ID>`로 식별하고, 대상 이슈를
-`field_reference=related_issues[issue #<ID>]` 형식으로 식별한다. 관계와 후속 결과를 함께 관측할 때는 두 fact의 대상 ID가
-같은지 확인하고, 출처나 대상 식별이 누락되거나 충돌하면 evaluator가 사용하기 전에 중단한다.
+기능제안·기능결함 생성 요청의 `feature_proposal_source_issue_present`와 `feature_fix_source_issue_present`는 원본
+요청의 source 이슈 보유 여부를 `local_state`로 보존한다. 값이 `true`이면 evidence의
+`source_reference=issue #<ID>`가 정확한 원본 source Issue ID이며, 값이 `false`이면
+`source_reference=workflow-log:<request_id>`가 현재 요청의 source 이슈 부재 확인을 가리킨다. 두 경우 모두
+`field_reference=workflow_context.origin_source_issue_id`를 사용한다. 두 fact는 이슈 생성 후에도 재개 상태에 유지한다.
+현재 Workflow의 `source_issue_id`는 생성된 새 이슈 ID를 가리키므로 원본 source ID를 대신하지 않는다.
+
+`feature_proposal_source_issue_related`와 `feature_fix_source_issue_related`는 생성된 이슈와 보존된 원본 source
+Issue ID 사이에 GitHub related-issue 관계가 존재하는지 나타낸다. 관계 fact는 관계를 기록한 새 이슈를
+`source_reference=issue #<ID>`로 식별하고, 원본 source 이슈를 `field_reference=related_issues[issue #<ID>]`
+형식으로 식별한다. Workflow Engine은 source-present fact의 evidence에서 원본 ID를 사용해 관계 기록 요청의 정확한
+대상을 지정하고, 두 ID가 모두 맞는 GitHub 관측에서만 related fact를 `true`로 정규화한다. 출처나 대상 식별이
+누락되거나 상충하면 evaluator가 사용하기 전에 중단한다.
+
+기존 기능변경 대상으로 향하는 정책검토 관계 fact도 관계를 기록한 원본 이슈를 `source_reference=issue #<ID>`로
+식별하고, 대상 이슈를 `field_reference=related_issues[issue #<ID>]` 형식으로 식별한다. 관계와 후속 결과를 함께
+관측할 때는 두 fact의 대상 ID가 같은지 확인하고, 출처나 대상 식별이 누락되거나 충돌하면 evaluator가 사용하기 전에
+중단한다.
 
 실행 주체·session·permission·tool·command path 식별, `performed_actions`, `verification_results`,
 `postconditions_satisfied`, `residual_risks_or_failure_reasons`를 함께 반환해야 한다. `changed_files`와

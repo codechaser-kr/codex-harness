@@ -19,6 +19,7 @@ const NORMALIZERS = new Map([
 const ACTIVE_SOURCE_ISSUE_FACTS = new Map([
   ["feature-proposal", new Set([
     "feature_proposal_issue_created",
+    "feature_proposal_source_issue_related",
     "feature_proposal_direction_reflected",
     "feature_proposal_issue_closed",
   ])],
@@ -39,6 +40,7 @@ const ACTIVE_SOURCE_ISSUE_FACTS = new Map([
   ])],
   ["feature-fix", new Set([
     "feature_fix_issue_created",
+    "feature_fix_source_issue_related",
     "feature_fix_plan_reflected",
     "all_planned_work_units_merged",
     "all_completion_items_reflected",
@@ -54,6 +56,16 @@ const ISSUE_CREATION_TASKS_WITHOUT_SOURCE_ISSUE_ID = new Map([
   ["policy-review", new Set(["PR-1", "PR-2"])],
   ["feature-change", new Set(["FC-1", "FC-2"])],
   ["feature-fix", new Set(["FF-1", "FF-2"])],
+]);
+const ISSUE_CREATION_RELATION_FACTS = new Map([
+  ["feature-proposal", {
+    sourcePresentFact: "feature_proposal_source_issue_present",
+    relatedFact: "feature_proposal_source_issue_related",
+  }],
+  ["feature-fix", {
+    sourcePresentFact: "feature_fix_source_issue_present",
+    relatedFact: "feature_fix_source_issue_related",
+  }],
 ]);
 const OBSERVATION_FIELDS = ["fact_id", "value", "source_kind", "source_reference", "field_reference"];
 
@@ -241,6 +253,97 @@ function issueNumberFromSourceReference(evidence = []) {
     issueNumbers.add(Number(match[1]));
   }
   return issueNumbers.size === 1 ? [...issueNumbers][0] : null;
+}
+
+function validateIssueCreationRelationEvidence(workflowId, normalized, requestId) {
+  const contract = ISSUE_CREATION_RELATION_FACTS.get(workflowId);
+  if (!contract) return [];
+
+  const factState = normalized.normalized_fact_state;
+  const evidence = normalized.evidence_by_fact;
+  const sourcePresent = factState[contract.sourcePresentFact];
+  const sourceEvidence = evidence[contract.sourcePresentFact] ?? [];
+  const sourceIssueId = issueNumberFromSourceReference(sourceEvidence);
+  const relationValue = factState[contract.relatedFact];
+  const relationEvidence = evidence[contract.relatedFact] ?? [];
+  const errors = [];
+
+  if (sourcePresent === true || sourcePresent === false) {
+    const sourceEvidenceItem = sourceEvidence.length === 1 ? sourceEvidence[0] : null;
+    if (sourceEvidenceItem?.source_kind !== "local_state"
+      || sourceEvidenceItem.field_reference !== "workflow_context.origin_source_issue_id") {
+      errors.push({
+        code: "source_issue_relation.source_issue_evidence.invalid",
+        path: `/observed_facts/${contract.sourcePresentFact}`,
+        message: `${contract.sourcePresentFact} must preserve one local workflow_context.origin_source_issue_id evidence item.`,
+      });
+    }
+    if (sourcePresent === true
+      && sourceEvidenceItem?.source_reference !== `issue #${sourceIssueId ?? ""}`) {
+      errors.push({
+        code: "source_issue_relation.source_issue_reference.invalid",
+        path: `/observed_facts/${contract.sourcePresentFact}/source_reference`,
+        message: `${contract.sourcePresentFact}=true must identify the original Issue as issue #<ID>.`,
+      });
+    }
+    if (sourcePresent === false
+      && sourceEvidenceItem?.source_reference !== `workflow-log:${requestId}`) {
+      errors.push({
+        code: "source_issue_relation.source_absence_evidence.invalid",
+        path: `/observed_facts/${contract.sourcePresentFact}/source_reference`,
+        message: `${contract.sourcePresentFact}=false must identify the current workflow-log request.`,
+      });
+    }
+  }
+
+  if (sourcePresent === true && sourceIssueId === null) {
+    errors.push({
+      code: "source_issue_relation.source_issue_id.missing_or_ambiguous",
+      path: `/observed_facts/${contract.sourcePresentFact}`,
+      message: `${contract.sourcePresentFact} must identify exactly one source Issue ID in its evidence.`,
+    });
+  }
+  if (sourcePresent === false && sourceIssueId !== null) {
+    errors.push({
+      code: "source_issue_relation.source_issue_id.unexpected",
+      path: `/observed_facts/${contract.sourcePresentFact}`,
+      message: `${contract.sourcePresentFact}=false cannot identify a source Issue ID.`,
+    });
+  }
+  if (relationEvidence.length === 0) {
+    if (relationValue === true) {
+      errors.push({
+        code: "source_issue_relation.relation_evidence.missing",
+        path: `/observed_facts/${contract.relatedFact}`,
+        message: `${contract.relatedFact}=true requires exact related-issue evidence.`,
+      });
+    }
+    return errors;
+  }
+  if (sourcePresent !== true || sourceIssueId === null) {
+    errors.push({
+      code: "source_issue_relation.source_issue_id.required",
+      path: `/observed_facts/${contract.relatedFact}`,
+      message: `${contract.relatedFact} requires a confirmed source Issue ID.`,
+    });
+    return errors;
+  }
+
+  const relatedIssueId = issueNumberFromRelationEvidence(relationEvidence);
+  if (relatedIssueId === null) {
+    errors.push({
+      code: "source_issue_relation.target_issue_id.missing_or_ambiguous",
+      path: `/observed_facts/${contract.relatedFact}`,
+      message: `${contract.relatedFact} must identify exactly one related Issue ID.`,
+    });
+  } else if (relatedIssueId !== sourceIssueId) {
+    errors.push({
+      code: "source_issue_relation.target_issue_id.mismatch",
+      path: `/observed_facts/${contract.relatedFact}`,
+      message: `${contract.relatedFact} must target the confirmed source Issue #${sourceIssueId}.`,
+    });
+  }
+  return errors;
 }
 
 function selectCompletedWorkflowHandoff({ workflowId, evaluation, factState, normalized, request, workflowLogResult }) {
@@ -432,6 +535,15 @@ export async function runWorkflowObservationCycle({
   if (normalized.status !== "normalized") {
     return {
       ...stopped(workflowId, normalized.reason ?? "observation_normalization_failed", normalized.errors),
+      normalized,
+      source_conflicts: conflicts,
+    };
+  }
+
+  const relationErrors = validateIssueCreationRelationEvidence(workflowId, normalized, request.request_id);
+  if (relationErrors.length > 0) {
+    return {
+      ...stopped(workflowId, "observation_source_invalid", relationErrors),
       normalized,
       source_conflicts: conflicts,
     };

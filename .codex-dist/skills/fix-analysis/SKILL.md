@@ -11,6 +11,7 @@ description: 기능결함 이슈의 현상과 확인 위치를 기준으로 근�
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``결함 원인 분석(`fix-analysis`) 출력 판정 규칙`` 섹션만 읽는다.
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -21,6 +22,8 @@ description: 기능결함 이슈의 현상과 확인 위치를 기준으로 근�
 - 연관 이슈와 연결 PR
 - 관련 설계 문서, 규칙 문서, 코드, 템플릿, 스킬, 설정
 - 재현 또는 검증 결과
+
+기능결함 본문에서는 현상, 유형, 재현·확인 위치, 올바른 동작, 기존 원인·해결 방향, 완료 기준을 각각 `어떤 문제가 있나요?`, `문제 유형은 무엇인가요?`, `재현 과정 또는 확인 위치가 어떻게 되나요?`, `올바른 동작은 어떻게 되나요?`, `원인과 해결 방향은 무엇인가요?`, `완료 기준은 무엇인가요?` 섹션에서 읽는다.
 
 ## 책임
 

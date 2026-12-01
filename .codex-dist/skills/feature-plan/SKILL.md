@@ -11,6 +11,7 @@ description: 기능변경 이슈를 기준으로 브랜치/PR 단위별 작업 �
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``기능 변경 계획(`feature-plan`) 출력 판정 규칙`` 섹션만 읽는다.
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -20,6 +21,8 @@ description: 기능변경 이슈를 기준으로 브랜치/PR 단위별 작업 �
 - 관련 설계 문서
 - 이미 merge된 연결 PR
 - 현재 코드 상태
+
+기능변경 이슈에서는 `어떤 기능을 변경하려 하나요?`, `작업 범위는 어디까지인가요?`, `완료 기준은 무엇인가요?` 섹션을 계획의 범위 기준으로 읽는다. 기존 계획이 본문에 반영되어 있으면 `추가 정보 > 세부 구현 계획`도 확인한다.
 
 ## 책임
 

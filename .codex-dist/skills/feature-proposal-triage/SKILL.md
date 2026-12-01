@@ -11,6 +11,7 @@ description: 기능제안 이슈를 기준으로 진행하지 않음, 정책 검
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``기능 제안 분류(`feature-proposal-triage`) 출력 판정 규칙`` 섹션만 읽는다.
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -19,6 +20,8 @@ description: 기능제안 이슈를 기준으로 진행하지 않음, 정책 검
 - 연관 이슈
 - 관련 설계 문서, 정책 문서, 코드, 템플릿, 스킬, 설정 상태
 - 이미 merge된 연결 PR
+
+기능제안 본문에서는 위 세 질문을 각 제목의 섹션에서 읽는다.
 
 ## 책임
 

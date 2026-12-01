@@ -50,6 +50,8 @@ description: GitHub 이슈와 PR의 관측 상태를 선언형 워크플로 정�
 - 현재 작업이 원본 이슈의 방향·범위를 반영하거나 원본 이슈를 종료하거나, 후속 이슈의 전환 방향·대상을 선택하거나
   원본·후속 이슈 관계를 기록하거나 후속 이슈를 생성·갱신하는 이슈 전환 작업일 때
   `references/issue-transition-execution-contract.md`
+- 이슈 템플릿에 맞춰 새 이슈 본문을 작성하거나 기존 이슈 본문에 확정된 내용을 반영·참조할 때
+  `references/issue-body-structure-contract.md`
 - 중단·재개를 판정할 때 `references/structured-execution-contract.md`
 - 확정된 작업을 자동 실행할 때 `references/structured-execution-contract.md`
 - 실제 명령의 권한 경로를 판정하거나 실행 직전에 재판정할 때 `references/command-execution-path-contract.md`

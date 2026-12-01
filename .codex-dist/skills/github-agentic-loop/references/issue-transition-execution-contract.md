@@ -51,6 +51,22 @@
 기능변경 유형을 확인한 관측 결과이지, 대상 ID 자체를 담는 별도 ID fact는 아니다. 사용자가 선택한 ID와 관계
 관측·실행 요청을 연결하는 실제 host producer는 별도로 확인되어야 한다.
 
+## 원본 이슈가 있는 새 기능제안·기능결함의 관계 기록
+
+새 기능제안 또는 기능결함 초안 작성 요청에 원본 이슈가 있으면 `feature_proposal_source_issue_present` 또는
+`feature_fix_source_issue_present`에 그 사실과 정확한 원본 Issue ID를 보존한다. 이 근거는 새 이슈가 생성된 뒤에도
+재개 가능한 실행 로그에 남긴다. 현재 `source_issue_id`가 생성된 새 이슈를 가리키게 된 뒤에도 원본 ID는 이 근거에서
+가져온다.
+
+`FP-2`와 `FF-2`는 새 이슈 생성만 완료한다. source-present fact가 `true`이면 Workflow는 각각 `FP-9` 또는 `FF-9`에서
+새 이슈와 원본 이슈의 GitHub related-issue 관계를 기록하고, 대응하는 `*_source_issue_related=true`가 관측된 뒤
+`FP-3` 또는 `FF-3`으로 진행한다. fact가 `false`이면 관계 기록을 건너뛰고 기존 다음 단계로 간다.
+
+`FP-9`와 `FF-9` 실행 요청에서 `base_issue_or_pr`는 생성된 새 이슈이고, `target_ids_or_files`에는 source-present
+fact evidence가 가리키는 정확한 원본 Issue ID를 넣는다. relation fact는 새 이슈를 `source_reference=issue #<ID>`로,
+원본을 `field_reference=related_issues[issue #<ID>]`로 대조해 대상 ID가 원본과 일치할 때만 `true`가 된다. source ID가
+없거나 모호하거나 서로 다르면 다른 본문 정보에서 추정하지 않고 관계 기록을 중단한다.
+
 최초 `PR-7` 선택은 정확한 Issue ID를 함께 받아
 `feature_change_transition_target_issue_selected=true` (`user_input`)로 기록해야 완료된다. Fact에는 ID 값이 없으므로
 `PR-9` 실행 요청의 대상은 같은 사용자 입력에서 받은 Issue ID여야 한다. 선택 fact가 true여도 요청 대상이 없거나

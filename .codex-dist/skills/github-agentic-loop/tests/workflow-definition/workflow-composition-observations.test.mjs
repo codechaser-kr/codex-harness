@@ -189,11 +189,120 @@ test("runtime allows missing source issue IDs only before the first issue exists
     log: [
       observed("feature_proposal_requested", true, "user_input", "request-new-issue"),
       observed("feature_proposal_draft_confirmed", true, "user_input", "request-new-issue"),
+      observed("feature_proposal_source_issue_present", false, "local_state", "workflow-log:request-new-issue", "workflow_context.origin_source_issue_id"),
     ],
   });
   assert.equal(afterCreation.status, "stopped");
   assert.equal(afterCreation.reason, "runtime_request_invalid");
   assert.equal(afterCreation.errors.some((error) => error.code === "runtime_request.source_issue_id.required"), true);
+});
+
+test("source-linked proposal and fix creation records the exact originating issue before downstream work", async (t) => {
+  for (const {
+    workflowId,
+    createTask,
+    relationTask,
+    nextTask,
+    createdFact,
+    draftConfirmedFact,
+    sourcePresentFact,
+    relatedFact,
+  } of [
+    {
+      workflowId: "feature-proposal",
+      createTask: "FP-2",
+      relationTask: "FP-9",
+      nextTask: "FP-3",
+      createdFact: "feature_proposal_issue_created",
+      draftConfirmedFact: "feature_proposal_draft_confirmed",
+      sourcePresentFact: "feature_proposal_source_issue_present",
+      relatedFact: "feature_proposal_source_issue_related",
+    },
+    {
+      workflowId: "feature-fix",
+      createTask: "FF-2",
+      relationTask: "FF-9",
+      nextTask: "FF-3",
+      createdFact: "feature_fix_issue_created",
+      draftConfirmedFact: "feature_fix_draft_confirmed",
+      sourcePresentFact: "feature_fix_source_issue_present",
+      relatedFact: "feature_fix_source_issue_related",
+    },
+  ]) {
+    await t.test(workflowId, async (t) => {
+      const issueCreated = observed(createdFact, true, "github_state", "issue #203", "state");
+      const noSource = await runMockedRuntime({
+        workflowId,
+        taskActionId: createTask,
+        issueId: 203,
+        github: [issueCreated],
+        log: [
+          observed(draftConfirmedFact, true, "user_input", "draft decision"),
+          observed(sourcePresentFact, false, "local_state", "workflow-log:request-203", "workflow_context.origin_source_issue_id"),
+        ],
+      });
+      assert.equal(noSource.status, "action_required");
+      assert.equal(noSource.evaluation.task_action_id, nextTask);
+
+      const sourceEvidence = observed(
+        sourcePresentFact,
+        true,
+        "local_state",
+        "issue #141",
+        "workflow_context.origin_source_issue_id",
+      );
+      const relationRequired = await runMockedRuntime({
+        workflowId,
+        taskActionId: createTask,
+        issueId: 203,
+        github: [issueCreated],
+        log: [observed(draftConfirmedFact, true, "user_input", "draft decision"), sourceEvidence],
+      });
+      assert.equal(relationRequired.status, "action_required");
+      assert.equal(relationRequired.evaluation.task_action_id, relationTask);
+
+      const relationRecorded = await runMockedRuntime({
+        workflowId,
+        taskActionId: relationTask,
+        issueId: 203,
+        github: [
+          issueCreated,
+          observed(relatedFact, true, "github_state", "issue #203", "related_issues[issue #141]"),
+        ],
+        log: [sourceEvidence],
+      });
+      assert.equal(relationRecorded.status, "action_required");
+      assert.equal(relationRecorded.evaluation.task_action_id, nextTask);
+
+      const wrongTarget = await runMockedRuntime({
+        workflowId,
+        taskActionId: relationTask,
+        issueId: 203,
+        github: [
+          issueCreated,
+          observed(relatedFact, true, "github_state", "issue #203", "related_issues[issue #142]"),
+        ],
+        log: [sourceEvidence],
+      });
+      assert.equal(wrongTarget.status, "stopped");
+      assert.equal(wrongTarget.reason, "observation_source_invalid");
+      assert.equal(wrongTarget.errors.some((error) => error.code === "source_issue_relation.target_issue_id.mismatch"), true);
+
+      const missingSourceId = await runMockedRuntime({
+        workflowId,
+        taskActionId: relationTask,
+        issueId: 203,
+        github: [
+          issueCreated,
+          observed(relatedFact, true, "github_state", "issue #203", "related_issues[issue #141]"),
+        ],
+        log: [observed(sourcePresentFact, true, "local_state", "workflow-log:request-203", "workflow_context.origin_source_issue_id")],
+      });
+      assert.equal(missingSourceId.status, "stopped");
+      assert.equal(missingSourceId.reason, "observation_source_invalid");
+      assert.equal(missingSourceId.errors.some((error) => error.code === "source_issue_relation.source_issue_id.missing_or_ambiguous"), true);
+    });
+  }
 });
 
 test("feature-proposal completes and selects its serial successor only after GitHub reports the source issue closed", async (t) => {
@@ -447,9 +556,11 @@ test("runtime rejects active-source issue facts attributed to another or multipl
 test("runtime checks active-source issue provenance for every workflow", async (t) => {
   for (const [workflowId, taskActionId, factId] of [
     ["feature-proposal", "FP-3", "feature_proposal_issue_created"],
+    ["feature-proposal", "FP-9", "feature_proposal_source_issue_related"],
     ["policy-review", "PR-3", "policy_review_issue_created"],
     ["feature-change", "FC-3", "feature_change_issue_created"],
     ["feature-fix", "FF-3", "feature_fix_issue_created"],
+    ["feature-fix", "FF-9", "feature_fix_source_issue_related"],
     ["feature-proposal", "FP-6", "feature_proposal_issue_closed"],
     ["policy-review", "PR-12", "policy_design_reflected"],
     ["feature-change", "FC-7", "feature_plan_reflected"],

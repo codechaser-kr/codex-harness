@@ -11,6 +11,7 @@ description: 정책검토 이슈를 기준으로 변경하거나 적용할 정�
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``정책 계획(`policy-plan`) 출력 판정 규칙`` 섹션만 읽는다.
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -20,6 +21,8 @@ description: 정책검토 이슈를 기준으로 변경하거나 적용할 정�
 - 관련 설계 문서와 현재 정책 또는 설계 원천
 - 현재 코드, 템플릿, 스킬, 설정 상태
 - 이미 merge된 연결 PR
+
+정책검토 본문에서는 결정 질문, 배경, 선택지를 각각 `무엇을 결정해야 하나요?`, `왜 지금 필요한가요?`, `선택지는 무엇인가요?` 섹션에서 읽는다.
 
 ## 책임
 

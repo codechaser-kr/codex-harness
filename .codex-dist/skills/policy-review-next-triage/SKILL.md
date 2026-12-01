@@ -11,6 +11,7 @@ description: 정책검토의 설계 문서 반영이 끝난 뒤 기존 기능변
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``정책 검토 후속 분류(`policy-review-next-triage`) 출력 판정 규칙`` 섹션만 읽는다.
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -19,6 +20,8 @@ description: 정책검토의 설계 문서 반영이 끝난 뒤 기존 기능변
 - 반영된 설계 문서와 직접 연결된 merged PR
 - 연관 이슈
 - 열린 기능변경 이슈의 번호, 제목, 본문, 라벨, 연결 PR과 완료 기준 상태
+
+정책검토 본문에서는 `검토 결과`에서 구현 목표와 전환 범위를 읽는다. 후보 기능변경 이슈에서는 `어떤 기능을 변경하려 하나요?`, `작업 범위는 어디까지인가요?`, `완료 기준은 무엇인가요?` 섹션을 대조하고, 본문에 반영된 계획이 있으면 `추가 정보 > 세부 구현 계획`에서 확인한다.
 
 ## 책임
 

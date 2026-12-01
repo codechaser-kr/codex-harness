@@ -296,3 +296,20 @@ test("issue creation and downstream Skills activate the shared body-structure co
     }
   }
 });
+
+test("issue creation records relationship descriptions only when the template has a section", async () => {
+  const issueCreation = await read(new URL("issue-creation/SKILL.md", skillRoot));
+  const proposalTemplate = await read(templates[0].path);
+  const policyReviewTemplate = await read(templates[1].path);
+  const featureChangeTemplate = await read(templates[2].path);
+  const fixTemplate = await read(templates[3].path);
+
+  assert.doesNotMatch(proposalTemplate, /\*\*연관 이슈/);
+  assert.match(policyReviewTemplate, /\*\*연관 이슈/);
+  assert.match(featureChangeTemplate, /\*\*연관 이슈/);
+  assert.doesNotMatch(fixTemplate, /\*\*연관 이슈/);
+  assert.match(issueCreation, /대상 템플릿에 `연관 이슈` 섹션이 있으면/);
+  assert.match(issueCreation, /섹션이 없으면 템플릿 구조를 유지하며 섹션을 추가하지 않는다/);
+  assert.match(issueCreation, /GitHub related-issue 관계로 연결한다/);
+  assert.match(issueCreation, /`연관 이슈` 섹션이 있는 템플릿에서 연관 이슈가 없으면 `N\/A`/);
+});

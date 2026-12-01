@@ -11,6 +11,7 @@ description: 기능결함 이슈와 확정된 원인 조사 결과를 기준으�
 
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``결함 해결 계획(`fix-plan`) 출력 판정 규칙`` 섹션만 읽는다.
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 
 ## 입력
 
@@ -20,6 +21,8 @@ description: 기능결함 이슈와 확정된 원인 조사 결과를 기준으�
 - 관련 정책검토 결과
 - 이미 merge된 연결 PR
 - 현재 코드 상태
+
+기능결함 이슈에서는 `어떤 문제가 있나요?`, `원인과 해결 방향은 무엇인가요?`, `완료 기준은 무엇인가요?`, `추가 정보` 섹션을 확정된 원인 조사 결과 및 해결 계획의 이슈 범위와 대조한다.
 
 ## 책임
 

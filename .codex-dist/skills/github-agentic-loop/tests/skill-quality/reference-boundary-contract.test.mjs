@@ -34,6 +34,7 @@ const urls = {
   artifactOutput: new URL("../../references/artifact-output-contract.md", import.meta.url),
   stateObservation: new URL("../../references/state-observation-contract.md", import.meta.url),
   githubTemplates: new URL("../../references/github-templates.md", import.meta.url),
+  issueBodyStructure: new URL("../../references/issue-body-structure-contract.md", import.meta.url),
   targetRuntimeBootstrap: new URL(
     "../../references/target-runtime-bootstrap-contract.md",
     import.meta.url,
@@ -298,6 +299,25 @@ test("issue transition execution details are loaded from a scoped contract", asy
     issueTransition,
     /선택 기록이 이미 존재해야 하는 재개에서는[\s\S]*재선택을[\s\S]*대신 요구하지 않고 관계의 기록·조회 원인을 바로잡는다/,
   );
+});
+
+test("issue body creation and updates use the template structure contract", async () => {
+  const [skill, issueBodyStructure, issueCreation] = await Promise.all([
+    read("skill"),
+    read("issueBodyStructure"),
+    readFile(new URL("../../../issue-creation/SKILL.md", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(
+    skill,
+    /새 이슈 본문을 작성하거나 기존 이슈 본문에 확정된 내용을 반영·참조할 때[\s\S]*issue-body-structure-contract\.md/,
+  );
+  assert.match(issueBodyStructure, /새 이슈 본문은 해당 템플릿의 섹션을 한 번씩 같은 순서로/);
+  assert.match(issueBodyStructure, /기존 본문을 갱신할 때는 현재 본문과 해당 템플릿을 읽고/);
+  assert.match(issueBodyStructure, /다른 섹션과 변경 대상이 아닌 문장은 현재 구조와 표현을 유지/);
+  assert.match(issueBodyStructure, /현재 본문의 제목 단계와 중첩 구조/);
+  assert.match(issueCreation, /issue-body-structure-contract\.md/);
+  assert.match(issueCreation, /템플릿 섹션을 한 번씩 같은 순서로/);
 });
 
 test("feature-change entry routing facts have owned and traceable observation rules", async () => {

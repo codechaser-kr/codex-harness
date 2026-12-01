@@ -10,6 +10,7 @@ description: 기능제안, 정책검토, 기능변경, 기능결함 GitHub 이�
 ## 먼저 읽을 문서
 
 - `../github-agentic-loop/references/github-templates.md`
+- `../github-agentic-loop/references/issue-body-structure-contract.md`
 - `../github-agentic-loop/references/artifact-output-contract.md`에서 ``이슈 생성(`issue-creation`) 출력 판정 규칙`` 섹션만 읽는다.
 
 대상 저장소에 `.github/ISSUE_TEMPLATE/*.md`가 있으면 해당 파일에서 최상위 본문 섹션과 순서를 확인한다. `github-templates.md`는 label, 필수 섹션, 연결 규칙과 Workflow가 섹션 아래에 추가하는 중첩 항목을 정하는 계약으로 사용한다. 제목은 작업 내용을 설명하도록 제안하며, 제목 prefix를 읽거나 추가·제거·보존·검증하지 않는다.
@@ -24,7 +25,7 @@ description: 기능제안, 정책검토, 기능변경, 기능결함 GitHub 이�
 ## 책임
 
 1. 요청을 `기능제안`, `정책검토`, `기능변경`, `기능결함` 중 하나로 분류한다.
-2. 대상 저장소의 실제 `.github` 이슈 템플릿 형식에 맞춰 본문 초안을 작성한다.
+2. 대상 저장소의 실제 `.github` 이슈 템플릿 섹션을 한 번씩 같은 순서로 두고, 해당 구조에 맞춰 본문 초안을 작성한다.
 3. 이슈 유형별 라벨, 필수 섹션, 완료 기준, 연관 이슈를 `github-templates.md` 계약으로 검증한다.
 4. 원본 이슈가 있으면 원본 이슈 본문을 후속 이슈 초안 작성 근거로 사용하고, 새 이슈 본문의 `연관 이슈`에는 사람이 읽을 설명으로 원본 번호를 적는다. 대상 식별과 Workflow 전환은 GitHub related-issue 관계를 사용하며, 실제 관계 기록은 Workflow Engine이 맡는다.
 5. 정책검토 이슈는 정책 확정, 설계 문서 반영, 기능변경 전환 후속 작업을 기본 체크리스트로 작성한다.
@@ -66,6 +67,7 @@ description: 기능제안, 정책검토, 기능변경, 기능결함 GitHub 이�
 ## 초안 검증
 
 - 이슈 본문의 최상위 섹션 순서, optional 표기, 기본 체크리스트 형식은 대상 저장소의 `.github/ISSUE_TEMPLATE/*.md`를 따른다.
+- 각 내용은 이를 담는 기존 템플릿 섹션에 배치하고, 연관 이슈 설명은 템플릿의 `연관 이슈` 섹션에 기록한다.
 - Workflow가 추가하는 중첩 항목은 `github-templates.md` 계약에 맞는 위치와 형식으로 둔다.
 - 대상 저장소의 `.github` 템플릿이 없거나 `github-templates.md` 계약과 불일치하면 차이, 영향 범위, 보류 질문을 출력한다.
 - 라벨은 `github-templates.md`의 이슈 유형별 라벨 집합 안에서 이슈 유형에 맞는 라벨 하나만 사용한다.
